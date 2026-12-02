@@ -63,11 +63,22 @@ function updateStatus() {
             const green1Elem = document.getElementById('green1-val');
             const green2Elem = document.getElementById('green2-val');
             const badge = document.getElementById('mqtt-badge');
+            const esp32Badge = document.getElementById('esp32-badge');
+            const esp32State = document.getElementById('esp32-state');
+            const countdown = document.getElementById('countdown-val');
 
             if (n1Elem) n1Elem.innerText = data.n1 + " xe";
             if (n2Elem) n2Elem.innerText = data.n2 + " xe";
             if (green1Elem) green1Elem.innerText = data.green1 + " giây";
             if (green2Elem) green2Elem.innerText = data.green2 + " giây";
+            if (esp32State) {
+                esp32State.innerText = data.esp32_online
+                    ? `${data.esp32_state} - ${data.esp32_mode}`
+                    : 'OFFLINE';
+            }
+            if (countdown) countdown.innerText = data.esp32_online
+                ? `${data.esp32_countdown} giây`
+                : '-- giây';
 
             if (badge) {
                 if (data.mqtt_connected) {
@@ -76,6 +87,16 @@ function updateStatus() {
                 } else {
                     badge.className = 'badge badge-offline';
                     badge.innerText = 'MQTT: OFFLINE';
+                }
+            }
+
+            if (esp32Badge) {
+                if (data.esp32_online) {
+                    esp32Badge.className = 'badge badge-online';
+                    esp32Badge.innerText = `ESP32: ONLINE (${data.esp32_last_seen})`;
+                } else {
+                    esp32Badge.className = 'badge badge-offline';
+                    esp32Badge.innerText = 'ESP32: OFFLINE';
                 }
             }
         })

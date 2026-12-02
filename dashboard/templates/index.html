@@ -17,6 +17,7 @@
         <div class="header-right">
             <span id="db-badge" class="badge badge-db">DATABASE: SQLITE ACTIVE</span>
             <span id="mqtt-badge" class="badge badge-offline">MQTT: ĐANG KẾT NỐI...</span>
+            <span id="esp32-badge" class="badge badge-offline">ESP32: ĐANG CHỜ...</span>
         </div>
     </div>
 
@@ -37,8 +38,8 @@
                 <span id="green1-val" class="stat-val val-green">-- giây</span>
             </div>
             <div class="stat">
-                <span>Trạng thái người đi bộ:</span>
-                <span style="color: #94a3b8;">Xanh khi xe Đỏ</span>
+                <span>Trạng thái ESP32:</span>
+                <span id="esp32-state" class="device-state">--</span>
             </div>
         </div>
 
@@ -57,8 +58,8 @@
                 <span id="green2-val" class="stat-val val-green">-- giây</span>
             </div>
             <div class="stat">
-                <span>Trạng thái người đi bộ:</span>
-                <span style="color: #94a3b8;">Xanh khi xe Đỏ</span>
+                <span>Đếm ngược pha hiện tại:</span>
+                <span id="countdown-val" class="device-state">-- giây</span>
             </div>
         </div>
     </div>

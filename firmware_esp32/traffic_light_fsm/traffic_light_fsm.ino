@@ -24,6 +24,7 @@ const char* WIFI_PASSWORD = "46478405";          // Thay bằng mật khẩu Wi-
 const char* MQTT_SERVER   = "192.168.0.103";           // Địa chỉ IP của Laptop chạy Mosquitto Broker
 const int   MQTT_PORT     = 1883;
 const char* TOPIC_TIMING  = "traffic/sa_ban/timing";
+const char* TOPIC_STATUS  = "traffic/sa_ban/status";
 
 // --- 2. CẤU HÌNH MÀN HÌNH OLED SPI 0.96 INCH (7 CHÂN) ---
 #define SCREEN_WIDTH 128
@@ -80,6 +81,8 @@ int pendingYellow = 3;
 // Biến lưu số xe đếm được từ AI
 int currentN1 = 0;
 int currentN2 = 0;
+String activeMode = "FAILSAFE";
+String pendingMode = "ADAPTIVE_AI";
 
 // Bộ đếm lùi thời gian bằng millis() (Non-blocking)
 unsigned long previousMillis = 0;
@@ -88,9 +91,44 @@ int countdown = 0;
 // Failsafe Watchdog: Quá 15s không có MQTT -> Chạy cố định
 unsigned long lastMqttReceiveTime = 0;
 const unsigned long FAILSAFE_TIMEOUT_MS = 15000;
+unsigned long lastStatusPublishTime = 0;
+const unsigned long STATUS_PUBLISH_INTERVAL_MS = 1000;
 
 WiFiClient espClient;
 PubSubClient client(espClient);
+
+const char* getStateName() {
+  switch (currentState) {
+    case STATE_PHASE1_GREEN:  return "PHASE1_GREEN";
+    case STATE_PHASE1_YELLOW: return "PHASE1_YELLOW";
+    case STATE_PHASE2_GREEN:  return "PHASE2_GREEN";
+    case STATE_PHASE2_YELLOW: return "PHASE2_YELLOW";
+  }
+  return "UNKNOWN";
+}
+
+void publishStatus() {
+  if (!client.connected()) return;
+
+  StaticJsonDocument<384> doc;
+  doc["state"] = getStateName();
+  doc["phase"] = (currentState == STATE_PHASE1_GREEN || currentState == STATE_PHASE1_YELLOW) ? 1 : 2;
+  doc["countdown"] = countdown;
+  doc["activeGreen1"] = activeGreen1;
+  doc["activeGreen2"] = activeGreen2;
+  doc["activeYellow"] = activeYellow;
+  doc["n1"] = currentN1;
+  doc["n2"] = currentN2;
+  doc["wifi"] = (WiFi.status() == WL_CONNECTED);
+  doc["mqtt"] = client.connected();
+  doc["mode"] = (millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS) ? "FAILSAFE" : activeMode;
+  doc["ip"] = WiFi.localIP().toString();
+  doc["uptime"] = millis() / 1000;
+
+  char buffer[384];
+  size_t length = serializeJson(doc, buffer, sizeof(buffer));
+  client.publish(TOPIC_STATUS, buffer, length);
+}
 
 // --- HÀM BẬT/TẮT 4 CỤM ĐÈN ---
 void setLights(bool n_r, bool n_y, bool n_g,
@@ -130,7 +168,8 @@ void updateOLED() {
   if (millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS) {
     display.print(F("MODE: FAILSAFE (15s)"));
   } else {
-    display.print(F("MODE: AI ADAPTIVE (OK)"));
+    display.print("MODE: ");
+    display.print(activeMode);
   }
 
   // Hiển thị trạng thái & đếm giây từng trục
@@ -173,7 +212,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     jsonStr += (char)payload[i];
   }
 
-  StaticJsonDocument<256> doc;
+  if (String(topic) != TOPIC_TIMING) return;
+
+  StaticJsonDocument<384> doc;
   DeserializationError error = deserializeJson(doc, jsonStr);
   if (!error) {
     pendingGreen1 = doc["green1"] | 15;
@@ -181,6 +222,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     pendingYellow = doc["yellow"] | 3;
     currentN1     = doc["n1"] | 0;
     currentN2     = doc["n2"] | 0;
+    if (!doc["mode"].isNull()) {
+      pendingMode = String((const char*)doc["mode"]);
+    }
     lastMqttReceiveTime = millis();
   }
 }
@@ -206,8 +250,15 @@ void setupWiFi() {
 
 void reconnectMQTT() {
   if (!client.connected() && WiFi.status() == WL_CONNECTED) {
+    Serial.print("Dang ket noi MQTT... ");
     if (client.connect("ESP32_Traffic_Group11")) {
+      Serial.println("OK");
       client.subscribe(TOPIC_TIMING);
+      Serial.print("Subscribed: ");
+      Serial.println(TOPIC_TIMING);
+    } else {
+      Serial.print("LOI rc=");
+      Serial.println(client.state());
     }
   }
 }
@@ -249,6 +300,23 @@ void loop() {
     client.loop();
   }
 
+  if (millis() - lastStatusPublishTime >= STATUS_PUBLISH_INTERVAL_MS) {
+    lastStatusPublishTime = millis();
+    publishStatus();
+  }
+
+  // Khi mất MQTT quá lâu, thực sự quay về chu kỳ cố định.
+  if (millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS && activeMode != "FAILSAFE") {
+    activeGreen1 = 15;
+    activeGreen2 = 15;
+    activeYellow = 3;
+    pendingGreen1 = 15;
+    pendingGreen2 = 15;
+    pendingYellow = 3;
+    activeMode = "FAILSAFE";
+    pendingMode = "FAILSAFE";
+  }
+
   // --- MÁY TRẠNG THÁI HỮU HẠN FSM (ĐẾM LÙI TỪNG GIÂY) ---
   unsigned long currentMillis = millis();
   if (currentMillis - previousMillis >= 1000) {
@@ -278,6 +346,7 @@ void loop() {
           activeGreen1 = pendingGreen1;
           activeGreen2 = pendingGreen2;
           activeYellow = pendingYellow;
+          activeMode = pendingMode;
           countdown = activeGreen1;
           break;
       }

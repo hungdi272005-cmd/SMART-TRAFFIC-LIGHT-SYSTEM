@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import time
 
 # Đảm bảo in tiếng Việt trên console Windows không bị lỗi UnicodeEncodeError (cp1252)
 if hasattr(sys.stdout, "reconfigure"):
@@ -24,6 +25,9 @@ from database import db_manager as db
 
 app = Flask(__name__)
 
+TOPIC_TIMING = "traffic/sa_ban/timing"
+TOPIC_STATUS = "traffic/sa_ban/status"
+
 # Trạng thái hệ thống thời gian thực
 traffic_data = {
     "n1": 0,
@@ -33,7 +37,18 @@ traffic_data = {
     "yellow": 3,
     "mode": "ADAPTIVE_AI",
     "mqtt_connected": False,
+    "esp32_online": False,
+    "esp32_state": "UNKNOWN",
+    "esp32_phase": 0,
+    "esp32_countdown": 0,
+    "esp32_wifi": False,
+    "esp32_mqtt": False,
+    "esp32_mode": "UNKNOWN",
+    "esp32_ip": "",
+    "esp32_last_seen": "Chưa nhận trạng thái",
 }
+
+last_esp32_status_time = 0.0
 
 # MQTT Client
 mqtt_client = mqtt.Client()
@@ -42,17 +57,42 @@ def on_connect(client, userdata, flags, rc):
     if rc == 0:
         traffic_data["mqtt_connected"] = True
         print("[DASHBOARD MQTT] Đã kết nối Broker!")
-        client.subscribe("traffic/sa_ban/timing")
+        client.subscribe([(TOPIC_TIMING, 0), (TOPIC_STATUS, 0)])
     else:
         traffic_data["mqtt_connected"] = False
 
 def on_message(client, userdata, msg):
+    global last_esp32_status_time
     try:
         payload = json.loads(msg.payload.decode("utf-8"))
+
+        if msg.topic == TOPIC_STATUS:
+            traffic_data["esp32_online"] = True
+            traffic_data["esp32_state"] = payload.get("state", traffic_data["esp32_state"])
+            traffic_data["esp32_phase"] = payload.get("phase", traffic_data["esp32_phase"])
+            traffic_data["esp32_countdown"] = payload.get("countdown", traffic_data["esp32_countdown"])
+            traffic_data["esp32_wifi"] = payload.get("wifi", traffic_data["esp32_wifi"])
+            traffic_data["esp32_mqtt"] = payload.get("mqtt", traffic_data["esp32_mqtt"])
+            traffic_data["esp32_mode"] = payload.get("mode", traffic_data["esp32_mode"])
+            traffic_data["esp32_ip"] = payload.get("ip", traffic_data["esp32_ip"])
+            last_esp32_status_time = time.time()
+            traffic_data["esp32_last_seen"] = time.strftime("%H:%M:%S")
+            # Đây là phản hồi phần cứng, không ghi thành log AI mới.
+            return
+
+        if msg.topic != TOPIC_TIMING:
+            return
+
         traffic_data["n1"] = payload.get("n1", traffic_data["n1"])
         traffic_data["n2"] = payload.get("n2", traffic_data["n2"])
         traffic_data["green1"] = payload.get("green1", traffic_data["green1"])
         traffic_data["green2"] = payload.get("green2", traffic_data["green2"])
+        traffic_data["yellow"] = payload.get("yellow", traffic_data["yellow"])
+        traffic_data["mode"] = payload.get("mode", traffic_data["mode"])
+
+        # Lệnh điều khiển từ Dashboard đã được ghi log trực tiếp ở /api/control.
+        if payload.get("source") == "DASHBOARD":
+            return
 
         # TỰ ĐỘNG LƯU LOG VÀO DATABASE SQLITE
         db.log_traffic(
@@ -81,6 +121,7 @@ def index():
 
 @app.route("/api/status")
 def status():
+    traffic_data["esp32_online"] = (time.time() - last_esp32_status_time) <= 3
     return jsonify(traffic_data)
 
 @app.route("/api/history")
@@ -94,6 +135,8 @@ def history():
 def control():
     body = request.get_json() or {}
     mode = body.get("mode", "AUTO")
+    if mode not in {"AUTO", "EMERGENCY_P1", "EMERGENCY_P2"}:
+        return jsonify({"status": "error", "message": "Mode không hợp lệ"}), 400
     traffic_data["mode"] = mode
 
     # Ghi đè chế độ ưu tiên
@@ -105,13 +148,15 @@ def control():
         traffic_data["green2"] = 40
 
     mqtt_client.publish(
-        "traffic/sa_ban/timing",
+        TOPIC_TIMING,
         json.dumps({
             "green1": traffic_data["green1"],
             "green2": traffic_data["green2"],
             "yellow": 3,
             "n1": traffic_data["n1"],
             "n2": traffic_data["n2"],
+            "mode": mode,
+            "source": "DASHBOARD",
         }),
     )
 

@@ -222,7 +222,9 @@ while True:
             "green2": t_green2,
             "yellow": t_yellow,
             "n1": n1,
-            "n2": n2
+            "n2": n2,
+            "mode": "ADAPTIVE_AI",
+            "source": "AI"
         }
         if mqtt_connected:
             mqtt_client.publish(topic_timing, json.dumps(payload))

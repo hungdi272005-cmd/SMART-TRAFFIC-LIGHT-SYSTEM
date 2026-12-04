@@ -24,6 +24,10 @@ from detection_filter import deduplicate_detections
 # --------------------------------------------------------------------------
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+from configs.mqtt_auth import configure_mqtt_auth
+
 CONFIG_PATH = os.path.join(PROJECT_ROOT, "configs", "config.json")
 ROI_PATH = os.path.join(PROJECT_ROOT, "configs", "roi_points.json")
 
@@ -57,6 +61,7 @@ pts_roi2 = np.array(roi_data["roi_lane2"], np.int32).reshape((-1, 1, 2))
 
 # 3. Khởi tạo MQTT Client
 mqtt_client = mqtt.Client()
+configure_mqtt_auth(mqtt_client)
 mqtt_connected = False
 
 def on_connect(client, userdata, flags, rc):
@@ -65,9 +70,15 @@ def on_connect(client, userdata, flags, rc):
         mqtt_connected = True
         print("[MQTT] Đã kết nối Broker!")
     else:
+        mqtt_connected = False
         print(f"[MQTT] Kết nối thất bại: {rc}")
 
+def on_disconnect(client, userdata, rc):
+    global mqtt_connected
+    mqtt_connected = False
+
 mqtt_client.on_connect = on_connect
+mqtt_client.on_disconnect = on_disconnect
 
 broker_addr = config.get("mqtt", {}).get("broker", "localhost")
 broker_port = config.get("mqtt", {}).get("port", 1883)

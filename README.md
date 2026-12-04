@@ -51,3 +51,5 @@ pip install -r requirements.txt
 
 ### 2. Cấu hình Camera & MQTT
 Mở file `configs/config.json` để chỉnh sửa nguồn camera (`0`, `1` hoặc link Wi-Fi `http://...`) và địa chỉ Mosquitto MQTT Broker.
+
+Thiết lập tên đăng nhập, mật khẩu MQTT cho AI, Dashboard, ESP32 và Broker theo [hướng dẫn xác thực MQTT](docs/mqtt_auth.md) trước khi chạy hoặc nạp firmware.

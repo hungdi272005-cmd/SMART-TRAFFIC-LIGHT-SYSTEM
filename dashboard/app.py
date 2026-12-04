@@ -18,6 +18,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from database import db_manager as db
+from configs.mqtt_auth import configure_mqtt_auth
 
 # --------------------------------------------------------------------------
 # TẦNG ỨNG DỤNG (APPLICATION LAYER) - WEB DASHBOARD GIÁM SÁT GIAO THÔNG
@@ -55,6 +56,7 @@ last_esp32_status_time = 0.0
 
 # MQTT Client
 mqtt_client = mqtt.Client()
+configure_mqtt_auth(mqtt_client)
 
 def on_connect(client, userdata, flags, rc):
     if rc == 0:
@@ -63,6 +65,7 @@ def on_connect(client, userdata, flags, rc):
         client.subscribe([(TOPIC_TIMING, 0), (TOPIC_STATUS, 0)])
     else:
         traffic_data["mqtt_connected"] = False
+        print(f"[DASHBOARD MQTT] Broker từ chối kết nối (rc={rc}). Kiểm tra tài khoản MQTT.")
 
 def on_disconnect(client, userdata, rc):
     traffic_data["mqtt_connected"] = False

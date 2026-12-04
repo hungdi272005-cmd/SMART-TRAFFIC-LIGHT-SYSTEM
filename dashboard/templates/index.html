@@ -23,10 +23,10 @@
 
     <!-- 1. CÁC THẺ TRẠNG THÁI PHA GIAO THÔNG HIỆN TẠI -->
     <div class="grid">
-        <!-- TRỤC 1: BẮC - NAM -->
+        <!-- TRỤC 1: ĐÔNG - TÂY -->
         <div class="card card-1">
             <div class="card-header">
-                <span>TRỤC 1: BẮC - NAM</span>
+                <span>TRỤC 1: ĐÔNG - TÂY</span>
                 <span class="phase-tag phase-1">PHA 1</span>
             </div>
             <div class="stat">
@@ -34,19 +34,23 @@
                 <span id="n1-val" class="stat-val val-orange">-- xe</span>
             </div>
             <div class="stat">
-                <span>Thời gian Đèn Xanh (T_green1):</span>
-                <span id="green1-val" class="stat-val val-green">-- giây</span>
+                <span>Thời gian xanh AI đề xuất:</span>
+                <span id="green1-val" class="stat-val val-proposal">-- giây</span>
             </div>
             <div class="stat">
-                <span>Trạng thái ESP32:</span>
-                <span id="esp32-state" class="device-state">--</span>
+                <span>Đèn thực tế (ESP32):</span>
+                <span id="light1-state" class="light-status light-unknown">Chờ ESP32</span>
+            </div>
+            <div class="stat">
+                <span>Còn lại ở đèn này:</span>
+                <span id="light1-countdown" class="stat-val">-- giây</span>
             </div>
         </div>
 
-        <!-- TRỤC 2: ĐÔNG - TÂY -->
+        <!-- TRỤC 2: BẮC - NAM -->
         <div class="card card-2">
             <div class="card-header">
-                <span>TRỤC 2: ĐÔNG - TÂY</span>
+                <span>TRỤC 2: BẮC - NAM</span>
                 <span class="phase-tag phase-2">PHA 2</span>
             </div>
             <div class="stat">
@@ -54,15 +58,20 @@
                 <span id="n2-val" class="stat-val val-blue">-- xe</span>
             </div>
             <div class="stat">
-                <span>Thời gian Đèn Xanh (T_green2):</span>
-                <span id="green2-val" class="stat-val val-green">-- giây</span>
+                <span>Thời gian xanh AI đề xuất:</span>
+                <span id="green2-val" class="stat-val val-proposal">-- giây</span>
             </div>
             <div class="stat">
-                <span>Đếm ngược pha hiện tại:</span>
-                <span id="countdown-val" class="device-state">-- giây</span>
+                <span>Đèn thực tế (ESP32):</span>
+                <span id="light2-state" class="light-status light-unknown">Chờ ESP32</span>
+            </div>
+            <div class="stat">
+                <span>Còn lại ở đèn này:</span>
+                <span id="light2-countdown" class="stat-val">-- giây</span>
             </div>
         </div>
     </div>
+    <p class="esp32-mode-line">Chế độ ESP32 đang chạy: <span id="esp32-mode">--</span>. Màu đèn và đếm ngược lấy từ ESP32; thời gian xanh AI đề xuất có thể chưa được áp dụng.</p>
 
     <!-- 2. BIỂU ĐỒ LƯU LƯỢNG XE THỜI GIAN THỰC (DATABASE TIME-SERIES) -->
     <div class="card" style="margin-bottom: 25px;">
@@ -83,11 +92,11 @@
         </div>
         <div class="stat-box">
             <div class="stat-num val-orange" id="avg-n1">0</div>
-            <div class="stat-label">Số xe TB Trục 1 (Bắc - Nam)</div>
+            <div class="stat-label">Số xe TB Trục 1 (Đông - Tây)</div>
         </div>
         <div class="stat-box">
             <div class="stat-num val-blue" id="avg-n2">0</div>
-            <div class="stat-label">Số xe TB Trục 2 (Đông - Tây)</div>
+            <div class="stat-label">Số xe TB Trục 2 (Bắc - Nam)</div>
         </div>
         <div class="stat-box">
             <div class="stat-num val-green" id="max-vehicles">0 xe</div>

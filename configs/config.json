@@ -1,6 +1,6 @@
 {
   "camera": {
-    "source": "http://192.168.0.101:4747/video",
+    "source": "http://192.168.0.100:4747/video",
     "source_note": "Nguồn DroidCam từ iPhone của bạn",
     "width": 1280,
     "height": 720
@@ -18,7 +18,9 @@
     "t_default": 15
   },
   "ai": {
-    "confidence_threshold": 0.08,
-    "moving_average_frames": 30
+    "confidence_threshold": 0.18,
+    "moving_average_frames": 30,
+    "duplicate_iou_threshold": 0.5,
+    "duplicate_containment_threshold": 0.8
   }
 }

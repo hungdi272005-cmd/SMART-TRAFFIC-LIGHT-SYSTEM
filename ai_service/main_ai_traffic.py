@@ -13,6 +13,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 import paho.mqtt.client as mqtt
 from ultralytics import YOLO
+from detection_filter import deduplicate_detections
 
 # --------------------------------------------------------------------------
 # HỆ THỐNG AI ĐIỀU KHIỂN ĐÈN GIAO THÔNG THÍCH ỨNG THỜI GIAN THỰC (NHÓM 11)
@@ -114,8 +115,10 @@ t_min = config.get("traffic_timing", {}).get("t_min", 10)
 t_max = config.get("traffic_timing", {}).get("t_max", 35)
 t_yellow = config.get("traffic_timing", {}).get("t_yellow", 3)
 t_default = config.get("traffic_timing", {}).get("t_default", 15)
-# Hạ ngưỡng tin cậy xuống 0.08 để bắt nhạy toàn bộ xe đồ chơi nhỏ/khuất
-conf_thresh = 0.08
+ai_config = config.get("ai", {})
+conf_thresh = ai_config.get("confidence_threshold", 0.18)
+duplicate_iou = ai_config.get("duplicate_iou_threshold", 0.5)
+duplicate_containment = ai_config.get("duplicate_containment_threshold", 0.8)
 
 # Các lớp ngoại trừ (người/bàn tay, trụ đèn, vật dụng lớn ngoài sa bàn)
 EXCLUDED_CLASSES = {0, 9, 59, 60, 62, 63, 76}
@@ -156,8 +159,9 @@ while True:
     cv2.polylines(display_frame, [pts_roi1], True, (0, 140, 255), 2)
     cv2.polylines(display_frame, [pts_roi2], True, (255, 180, 0), 2)
 
-    # Đếm xe theo từng ROI
+    # Lọc các vật thể nằm trong đường, sau đó gộp các khung nhận cùng một xe.
     boxes = results[0].boxes
+    detections = []
     for box in boxes:
         cls_id = int(box.cls[0])
         if cls_id in EXCLUDED_CLASSES:
@@ -175,28 +179,29 @@ while True:
 
         cx = int((x1 + x2) / 2)
         cy = int((y1 + y2) / 2)
-        base_y = int(y2 - 5)  # Điểm tiếp đất chân bánh xe
+        if cv2.pointPolygonTest(pts_roi1, (cx, cy), False) >= 0:
+            lane = 1
+        elif cv2.pointPolygonTest(pts_roi2, (cx, cy), False) >= 0:
+            lane = 2
+        else:
+            continue
+        detections.append((x1, y1, x2, y2, float(box.conf[0]), lane))
 
-        in_roi1 = (cv2.pointPolygonTest(pts_roi1, (cx, cy), False) >= 0 or 
-                   cv2.pointPolygonTest(pts_roi1, (cx, base_y), False) >= 0)
-        in_roi2 = (cv2.pointPolygonTest(pts_roi2, (cx, cy), False) >= 0 or 
-                   cv2.pointPolygonTest(pts_roi2, (cx, base_y), False) >= 0)
-
-        conf = float(box.conf[0])
-        if in_roi1:
+    for x1, y1, x2, y2, conf, lane in deduplicate_detections(
+        detections, duplicate_iou, duplicate_containment
+    ):
+        cx = (x1 + x2) // 2
+        cy = (y1 + y2) // 2
+        if lane == 1:
             raw_count_1 += 1
             color = (0, 140, 255)
-            cv2.rectangle(display_frame, (x1, y1), (x2, y2), color, 2)
-            cv2.circle(display_frame, (cx, cy), 4, (0, 0, 255), -1)
-            cv2.putText(display_frame, f"Xe {int(conf*100)}%", (x1, max(15, y1 - 6)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1)
-        elif in_roi2:
+        else:
             raw_count_2 += 1
             color = (255, 180, 0)
-            cv2.rectangle(display_frame, (x1, y1), (x2, y2), color, 2)
-            cv2.circle(display_frame, (cx, cy), 4, (0, 0, 255), -1)
-            cv2.putText(display_frame, f"Xe {int(conf*100)}%", (x1, max(15, y1 - 6)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1)
+        cv2.rectangle(display_frame, (x1, y1), (x2, y2), color, 2)
+        cv2.circle(display_frame, (cx, cy), 4, (0, 0, 255), -1)
+        cv2.putText(display_frame, f"Xe {int(conf*100)}%", (x1, max(15, y1 - 6)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 1)
 
     # Moving Average
     lane1_history.append(raw_count_1)
@@ -242,11 +247,11 @@ while True:
 
     cv2.line(hud, (15, 35), (hud_w - 15, 35), (100, 100, 100), 1)
 
-    cv2.putText(hud, f"[TRUC 1: BAC - NAM]", (15, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 140, 255), 1)
+    cv2.putText(hud, f"[TRUC 1: DONG - TAY]", (15, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 140, 255), 1)
     cv2.putText(hud, f"So xe N1: {n1} xe", (15, 85), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
     cv2.putText(hud, f"TG Xanh: {t_green1} giay", (15, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
 
-    cv2.putText(hud, f"[TRUC 2: DONG - TAY]", (220, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 180, 0), 1)
+    cv2.putText(hud, f"[TRUC 2: BAC - NAM]", (220, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 180, 0), 1)
     cv2.putText(hud, f"So xe N2: {n2} xe", (220, 85), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
     cv2.putText(hud, f"TG Xanh: {t_green2} giay", (220, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
 
@@ -255,7 +260,8 @@ while True:
     cv2.putText(hud, f"Che do: {mode_text} | Vang: {t_yellow}s", (15, 145), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (180, 180, 180), 1)
     cv2.putText(hud, f"JSON: {{\"green1\": {t_green1}, \"green2\": {t_green2}}}", (15, 165), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (150, 220, 150), 1)
 
-    display_frame[10:10+hud_h, 10:10+hud_w] = hud
+    hud_x = display_frame.shape[1] - hud_w - 10
+    display_frame[10:10+hud_h, hud_x:hud_x+hud_w] = hud
 
     cv2.imshow("SMART TRAFFIC SYSTEM - AI CONTROLLER", display_frame)
 

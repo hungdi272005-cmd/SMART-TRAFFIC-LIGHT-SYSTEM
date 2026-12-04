@@ -1,6 +1,6 @@
 # SƠ ĐỒ ĐẤU DÂY CHUẨN XÁC NHẤT (ESP32 DEVKIT V1 + 4 CỤM ĐÈN XE + OLED SPI)
 
-*(Phiên bản đã tối ưu: Không cần chân D15, bỏ 2 LED đi bộ, 100% chân cắm đều có in chữ rõ ràng trên bo)*
+*Sơ đồ cho firmware `traffic_light_fsm.ino`: Pha 1 / N1 = Đông - Tây; Pha 2 / N2 = Bắc - Nam. Không dùng LED đi bộ.*
 
 ---
 
@@ -22,13 +22,13 @@
 
 | Cụm đèn giao thông | Đèn ĐỎ (Red) | Đèn VÀNG (Yellow) | Đèn XANH (Green) | Chân GND (COM) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Cụm 1: BẮC** | **D13** | **D15** | **D14** | Nối vào GND chung |
-| **Cụm 2: NAM** | **D32** | **D33** | **D19** | Nối vào GND chung |
-| **Cụm 3: ĐÔNG** | **D25** | **D26** | **D27** | Nối vào GND chung |
-| **Cụm 4: TÂY** | **D21** | **D22** | **D17** *(in chữ TX2 hoặc D17)* | Nối vào GND chung |
+| **Cụm A: Pha 1 (Đông - Tây)** | **D13** | **D15** | **D14** | Nối vào GND chung |
+| **Cụm B: Pha 1 (Đông - Tây)** | **D32** | **D33** | **D19** | Nối vào GND chung |
+| **Cụm A: Pha 2 (Bắc - Nam)** | **D25** | **D26** | **D27** | Nối vào GND chung |
+| **Cụm B: Pha 2 (Bắc - Nam)** | **D21** | **D22** | **D17** *(in chữ TX2 hoặc D17)* | Nối vào GND chung |
 
 ---
 
 ## 3. Lưu ý khi cắm dây:
 - **Chân GND:** Cả 4 module đèn và OLED đều cắm chung vào 1 đường dài màu xanh `(-)` trên Breadboard, sau đó nối 1 sợi dây từ đường đó về chân `GND` của ESP32.
-- **Chân D2:** Là chân điều khiển Đèn Vàng nhánh Bắc. Chân này nằm ngay cạnh chân `D4` ở hàng bên phải của ESP32 DevKit V1.
+- **Chân D15:** Điều khiển đèn vàng cụm A của Pha 1, đúng theo firmware hiện tại.

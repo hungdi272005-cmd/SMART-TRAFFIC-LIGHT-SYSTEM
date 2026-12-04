@@ -4,6 +4,10 @@ __pycache__/
 *$py.class
 venv/
 .env
+configs/mqtt_credentials.json
+configs/mosquitto.passwd
+configs/mosquitto-auth.conf
+firmware_esp32/traffic_light_fsm/mqtt_secrets.h
 
 # YOLO & Weights
 *.pt

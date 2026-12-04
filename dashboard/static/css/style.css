@@ -162,7 +162,14 @@ button {
 .btn-auto { background: #2563eb; color: white; }
 .btn-p1 { background: #ea580c; color: white; }
 .btn-p2 { background: #0284c7; color: white; }
-button:hover { opacity: 0.85; transform: translateY(-2px); }
+button:hover:not(:disabled) { opacity: 0.85; transform: translateY(-2px); }
+button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+.priority-status {
+    color: #cbd5e1;
+    font-size: 14px;
+    margin: 12px 0 0;
+}
 
 /* Table */
 .table-container {

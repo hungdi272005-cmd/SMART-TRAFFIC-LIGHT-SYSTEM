@@ -27,7 +27,7 @@ SMART-TRAFFIC-LIGHT-SYSTEM/
 │       └── traffic_light_fsm.ino # Code Arduino IDE (FSM 4 pha, Double Buffering, Failsafe)
 │
 ├── dashboard/                  # Tầng Application Layer (Giao diện Web giám sát)
-│   └── app.py                  # Web Dashboard giám sát video stream & nút ghi đè
+│   └── app.py                  # Web Dashboard và nút ưu tiên một lượt xanh
 │
 ├── configs/                    # Thư mục cấu hình tập trung
 │   ├── config.json             # Cấu hình IP camera, MQTT Broker, T_min, T_max...
@@ -53,3 +53,9 @@ pip install -r requirements.txt
 Mở file `configs/config.json` để chỉnh sửa nguồn camera (`0`, `1` hoặc link Wi-Fi `http://...`) và địa chỉ Mosquitto MQTT Broker.
 
 Thiết lập tên đăng nhập, mật khẩu MQTT cho AI, Dashboard, ESP32 và Broker theo [hướng dẫn xác thực MQTT](docs/mqtt_auth.md) trước khi chạy hoặc nạp firmware.
+
+## Ưu tiên một lượt xanh từ Dashboard
+
+Nạp lại `firmware_esp32/traffic_light_fsm/traffic_light_fsm.ino` và khởi động lại `dashboard/app.py` sau khi cập nhật mã. Khi nhấn **Ưu tiên Trục 1** hoặc **Ưu tiên Trục 2**, Dashboard gửi yêu cầu lên topic `traffic/sa_ban/priority`. ESP32 xác nhận yêu cầu, chờ đến lượt xanh kế tiếp của trục đó, rồi cho cả hai cụm đèn trong trục xanh đúng **40 giây**. Gói thời gian AI trên `traffic/sa_ban/timing` vẫn được nhận nhưng không thay thế lượt ưu tiên đang chờ hoặc đang chạy.
+
+Dashboard làm mờ các nút điều khiển trong thời gian chờ và khi ESP32 chạy lượt ưu tiên. Nút sáng lại sau khi ESP32 gửi trạng thái `COMPLETED` trên `traffic/sa_ban/status`. Mỗi lần chỉ xử lý một yêu cầu; nếu mất kết nối trước khi ESP32 xác nhận, Dashboard sẽ báo lỗi thay vì hiển thị lệnh như đã hoàn thành. Sau lượt ưu tiên, các lượt tiếp theo trở về thời gian AI đề xuất.

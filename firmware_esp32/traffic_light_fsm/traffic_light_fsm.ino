@@ -17,6 +17,7 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#include "mqtt_secrets.h"
 
 // --- 1. CẤU HÌNH WIFI & MQTT ---
 const char* WIFI_SSID     = "201";       // Thay bằng tên Wi-Fi nhà/phòng bạn
@@ -251,7 +252,7 @@ void setupWiFi() {
 void reconnectMQTT() {
   if (!client.connected() && WiFi.status() == WL_CONNECTED) {
     Serial.print("Dang ket noi MQTT... ");
-    if (client.connect("ESP32_Traffic_Group11")) {
+    if (client.connect("ESP32_Traffic_Group11", MQTT_USERNAME, MQTT_PASSWORD)) {
       Serial.println("OK");
       client.subscribe(TOPIC_TIMING);
       Serial.print("Subscribed: ");

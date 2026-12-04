@@ -19,6 +19,7 @@ if ROOT_DIR not in sys.path:
 
 from database import db_manager as db
 from configs.mqtt_auth import configure_mqtt_auth
+from dashboard.priority_control import PriorityController
 
 # --------------------------------------------------------------------------
 # TẦNG ỨNG DỤNG (APPLICATION LAYER) - WEB DASHBOARD GIÁM SÁT GIAO THÔNG
@@ -29,7 +30,9 @@ app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 TOPIC_TIMING = "traffic/sa_ban/timing"
 TOPIC_STATUS = "traffic/sa_ban/status"
+TOPIC_PRIORITY = "traffic/sa_ban/priority"
 ESP32_STATUS_TIMEOUT_SECONDS = 8
+PRIORITY_GREEN_SECONDS = 40
 
 # Trạng thái hệ thống thời gian thực
 traffic_data = {
@@ -53,6 +56,11 @@ traffic_data = {
 }
 
 last_esp32_status_time = 0.0
+priority_controller = PriorityController()
+
+def esp32_is_online():
+    return (last_esp32_status_time > 0 and
+            time.monotonic() - last_esp32_status_time <= ESP32_STATUS_TIMEOUT_SECONDS)
 
 # MQTT Client
 mqtt_client = mqtt.Client()
@@ -76,6 +84,7 @@ def on_message(client, userdata, msg):
         payload = json.loads(msg.payload.decode("utf-8"))
 
         if msg.topic == TOPIC_STATUS:
+            priority_controller.update_device(payload)
             traffic_data["esp32_online"] = True
             traffic_data["esp32_state"] = payload.get("state", traffic_data["esp32_state"])
             traffic_data["esp32_phase"] = payload.get("phase", traffic_data["esp32_phase"])
@@ -133,10 +142,12 @@ def index():
 @app.route("/api/status")
 def status():
     age = time.monotonic() - last_esp32_status_time if last_esp32_status_time else None
+    esp_online = esp32_is_online()
     return jsonify({
         **traffic_data,
-        "esp32_online": age is not None and age <= ESP32_STATUS_TIMEOUT_SECONDS,
+        "esp32_online": esp_online,
         "esp32_status_age": round(age, 1) if age is not None else None,
+        "priority": priority_controller.snapshot(esp_online),
     })
 
 @app.route("/api/history")
@@ -148,43 +159,48 @@ def history():
 
 @app.route("/api/control", methods=["POST"])
 def control():
-    body = request.get_json() or {}
+    body = request.get_json(silent=True) or {}
     mode = body.get("mode", "AUTO")
     if mode not in {"AUTO", "EMERGENCY_P1", "EMERGENCY_P2"}:
         return jsonify({"status": "error", "message": "Mode không hợp lệ"}), 400
-    traffic_data["mode"] = mode
+    if priority_controller.snapshot(esp32_is_online())["active"]:
+        return jsonify({"status": "error", "message": "ESP32 đang xử lý một yêu cầu ưu tiên."}), 409
+    if mode == "AUTO":
+        return jsonify({"status": "success", "message": "AI đang điều khiển các lượt xanh tiếp theo."})
+    if not traffic_data["mqtt_connected"] or not mqtt_client.is_connected():
+        return jsonify({"status": "error", "message": "Dashboard chưa kết nối MQTT Broker."}), 503
+    if not esp32_is_online():
+        return jsonify({"status": "error", "message": "ESP32 chưa gửi trạng thái mới; không thể xác nhận lệnh ưu tiên."}), 503
 
-    # Ghi đè chế độ ưu tiên
-    if mode == "EMERGENCY_P1":
-        traffic_data["green1"] = 40
-        traffic_data["green2"] = 10
-    elif mode == "EMERGENCY_P2":
-        traffic_data["green1"] = 10
-        traffic_data["green2"] = 40
+    axis = 1 if mode == "EMERGENCY_P1" else 2
+    request_id = priority_controller.reserve(axis)
+    if request_id is None:
+        return jsonify({"status": "error", "message": "ESP32 đang xử lý một yêu cầu ưu tiên."}), 409
 
-    mqtt_client.publish(
-        TOPIC_TIMING,
-        json.dumps({
-            "green1": traffic_data["green1"],
-            "green2": traffic_data["green2"],
-            "yellow": 3,
-            "n1": traffic_data["n1"],
-            "n2": traffic_data["n2"],
-            "mode": mode,
-            "source": "DASHBOARD",
-        }),
-    )
+    try:
+        packet = mqtt_client.publish(TOPIC_PRIORITY, json.dumps({
+            "request_id": request_id,
+            "axis": axis,
+            "duration": PRIORITY_GREEN_SECONDS,
+        }))
+        if packet.rc != mqtt.MQTT_ERR_SUCCESS:
+            raise RuntimeError(f"MQTT publish failed: {packet.rc}")
+    except Exception as exc:
+        print(f"[DASHBOARD] Không gửi được lệnh ưu tiên: {exc}")
+        priority_controller.publish_failed(request_id)
+        return jsonify({"status": "error", "message": "Không gửi được lệnh ưu tiên tới MQTT Broker."}), 503
 
-    # Lưu log sự kiện can thiệp khẩn cấp vào DB
+    # Ghi nhận sự kiện yêu cầu. Thời gian AI đề xuất vẫn lấy từ gói timing.
     db.log_traffic(
         n1=traffic_data["n1"],
         n2=traffic_data["n2"],
-        green1=traffic_data["green1"],
-        green2=traffic_data["green2"],
+        green1=PRIORITY_GREEN_SECONDS if axis == 1 else traffic_data["green1"],
+        green2=PRIORITY_GREEN_SECONDS if axis == 2 else traffic_data["green2"],
         yellow=3,
         mode=mode
     )
-    return jsonify({"status": "success", "mode": mode})
+    return jsonify({"status": "accepted", "mode": mode, "request_id": request_id,
+                    "priority": priority_controller.snapshot(esp32_is_online())}), 202
 
 if __name__ == "__main__":
     print("\n" + "="*50)

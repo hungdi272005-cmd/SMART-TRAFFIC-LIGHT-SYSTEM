@@ -1,5 +1,36 @@
 // Khởi tạo biến biểu đồ
 let trafficChart = null;
+let controlSubmitting = false;
+let controlError = '';
+let controlErrorUntil = 0;
+let statusRequestVersion = 0;
+
+function renderPriorityControls(data) {
+    const buttons = [document.getElementById('control-auto'),
+                     document.getElementById('control-p1'),
+                     document.getElementById('control-p2')];
+    const status = document.getElementById('priority-status');
+    const priority = data?.priority || { active: false, axis: 0, stage: 'IDLE', message: '' };
+    const connected = Boolean(data?.mqtt_connected && data?.esp32_online);
+    const locked = controlSubmitting || priority.active || !connected;
+    buttons.forEach(button => { if (button) button.disabled = locked; });
+
+    if (!status) return;
+    if (controlSubmitting) {
+        status.innerText = 'Đang gửi yêu cầu tới Dashboard...';
+    } else if (controlError && Date.now() < controlErrorUntil) {
+        status.innerText = controlError;
+    } else if (!data) {
+        status.innerText = 'Không truy cập được Dashboard.';
+    } else if (priority.active) {
+        const seconds = priority.stage === 'RUNNING' ? ` Còn ${data.esp32_countdown} giây xanh.` : '';
+        status.innerText = (priority.message || 'Sẵn sàng nhận yêu cầu ưu tiên.') + seconds;
+    } else if (!connected) {
+        status.innerText = 'Cần MQTT và ESP32 trực tuyến để gửi lệnh ưu tiên.';
+    } else {
+        status.innerText = priority.message || 'Sẵn sàng nhận yêu cầu ưu tiên.';
+    }
+}
 
 function initChart() {
     const ctx = document.getElementById('trafficChart');
@@ -87,9 +118,12 @@ function updateAxisLight(axis, light, offline) {
 }
 
 function updateStatus() {
+    const requestVersion = ++statusRequestVersion;
     fetch('/api/status')
         .then(res => res.json())
         .then(data => {
+            if (requestVersion !== statusRequestVersion) return;
+            renderPriorityControls(data);
             const n1Elem = document.getElementById('n1-val');
             const n2Elem = document.getElementById('n2-val');
             const green1Elem = document.getElementById('green1-val');
@@ -132,7 +166,11 @@ function updateStatus() {
                 }
             }
         })
-        .catch(err => console.error("Lỗi cập nhật status:", err));
+        .catch(err => {
+            if (requestVersion !== statusRequestVersion) return;
+            renderPriorityControls(null);
+            console.error("Lỗi cập nhật status:", err);
+        });
 }
 
 function updateHistoryAndStats() {
@@ -180,18 +218,28 @@ function updateHistoryAndStats() {
         .catch(err => console.error("Lỗi cập nhật history DB:", err));
 }
 
-function setMode(mode) {
-    fetch('/api/control', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: mode })
-    })
-    .then(res => res.json())
-    .then(() => {
-        updateStatus();
+async function setMode(mode) {
+    if (controlSubmitting) return;
+    controlSubmitting = true;
+    controlError = '';
+    renderPriorityControls(null);
+    try {
+        const response = await fetch('/api/control', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || 'Không gửi được lệnh ưu tiên.');
         updateHistoryAndStats();
-    })
-    .catch(err => console.error("Lỗi gửi lệnh ghi đè:", err));
+    } catch (err) {
+        controlError = err.message;
+        controlErrorUntil = Date.now() + 10000;
+        console.error('Lỗi gửi lệnh ưu tiên:', err);
+    } finally {
+        controlSubmitting = false;
+        updateStatus();
+    }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

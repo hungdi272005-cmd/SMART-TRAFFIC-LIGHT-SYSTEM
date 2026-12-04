@@ -107,12 +107,13 @@
     <!-- 4. BẢNG ĐIỀU KHIỂN GHI ĐÈ KHẨN CẤP -->
     <div class="control-panel">
         <h3>GHI ĐÈ ĐIỀU KHIỂN KHẨN CẤP (EMERGENCY OVERRIDE)</h3>
-        <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Cho phép điều phối viên can thiệp trực tiếp từ xa (nhường đường cứu thương / cảnh sát).</p>
+        <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Yêu cầu một lượt xanh 40 giây ở trục được chọn. Nút chỉ mở lại sau khi ESP32 báo đã hoàn tất lượt ưu tiên.</p>
         <div class="btn-group">
-            <button class="btn-auto" onclick="setMode('AUTO')">Chế độ Tự động thích ứng (AI)</button>
-            <button class="btn-p1" onclick="setMode('EMERGENCY_P1')">Ưu tiên Trục 1 (Cứu thương 40s)</button>
-            <button class="btn-p2" onclick="setMode('EMERGENCY_P2')">Ưu tiên Trục 2 (Cứu hỏa 40s)</button>
+            <button type="button" id="control-auto" class="btn-auto" onclick="setMode('AUTO')" disabled>Chế độ Tự động thích ứng (AI)</button>
+            <button type="button" id="control-p1" class="btn-p1" onclick="setMode('EMERGENCY_P1')" disabled>Ưu tiên Trục 1 (Cứu thương 40s)</button>
+            <button type="button" id="control-p2" class="btn-p2" onclick="setMode('EMERGENCY_P2')" disabled>Ưu tiên Trục 2 (Cứu hỏa 40s)</button>
         </div>
+        <p id="priority-status" class="priority-status" role="status" aria-live="polite">Đang kiểm tra kết nối ESP32...</p>
     </div>
 
     <!-- 5. BẢNG DỮ LIỆU LỊCH SỬ TỪ SQLITE -->

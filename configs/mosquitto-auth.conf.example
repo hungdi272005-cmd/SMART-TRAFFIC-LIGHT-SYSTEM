@@ -1,0 +1,5 @@
+# Copy to the active Mosquitto configuration after preparing all three clients.
+# Replace PASSWORD_FILE with an absolute path to configs/mosquitto.passwd.
+listener 1883
+allow_anonymous false
+password_file PASSWORD_FILE

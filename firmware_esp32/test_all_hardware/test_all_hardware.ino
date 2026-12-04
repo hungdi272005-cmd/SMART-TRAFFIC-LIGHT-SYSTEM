@@ -19,38 +19,38 @@
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_CLK, OLED_DC, OLED_RESET, OLED_CS);
 
-// --- CHÂN 4 CỤM ĐÈN ---
-#define NORTH_RED     13
-#define NORTH_YELLOW  15
-#define NORTH_GREEN   14
+// --- CHÂN 4 CỤM ĐÈN: PHA 1 ĐÔNG-TÂY, PHA 2 BẮC-NAM ---
+#define PHASE1_A_RED     13
+#define PHASE1_A_YELLOW  15
+#define PHASE1_A_GREEN   14
 
-#define SOUTH_RED     32
-#define SOUTH_YELLOW  33
-#define SOUTH_GREEN   19
+#define PHASE1_B_RED     32
+#define PHASE1_B_YELLOW  33
+#define PHASE1_B_GREEN   19
 
-#define EAST_RED      25
-#define EAST_YELLOW   26
-#define EAST_GREEN    27
+#define PHASE2_A_RED      25
+#define PHASE2_A_YELLOW   26
+#define PHASE2_A_GREEN    27
 
-#define WEST_RED      21
-#define WEST_YELLOW   22
-#define WEST_GREEN    17
+#define PHASE2_B_RED      21
+#define PHASE2_B_YELLOW   22
+#define PHASE2_B_GREEN    17
 
 void tatHet() {
-  digitalWrite(NORTH_RED, LOW); digitalWrite(NORTH_YELLOW, LOW); digitalWrite(NORTH_GREEN, LOW);
-  digitalWrite(SOUTH_RED, LOW); digitalWrite(SOUTH_YELLOW, LOW); digitalWrite(SOUTH_GREEN, LOW);
-  digitalWrite(EAST_RED, LOW);  digitalWrite(EAST_YELLOW, LOW);  digitalWrite(EAST_GREEN, LOW);
-  digitalWrite(WEST_RED, LOW);  digitalWrite(WEST_YELLOW, LOW);  digitalWrite(WEST_GREEN, LOW);
+  digitalWrite(PHASE1_A_RED, LOW); digitalWrite(PHASE1_A_YELLOW, LOW); digitalWrite(PHASE1_A_GREEN, LOW);
+  digitalWrite(PHASE1_B_RED, LOW); digitalWrite(PHASE1_B_YELLOW, LOW); digitalWrite(PHASE1_B_GREEN, LOW);
+  digitalWrite(PHASE2_A_RED, LOW);  digitalWrite(PHASE2_A_YELLOW, LOW);  digitalWrite(PHASE2_A_GREEN, LOW);
+  digitalWrite(PHASE2_B_RED, LOW);  digitalWrite(PHASE2_B_YELLOW, LOW);  digitalWrite(PHASE2_B_GREEN, LOW);
 }
 
 void setup() {
   Serial.begin(115200);
   Serial.println("=== BAT DAU TEST PHAN CUNG ===");
 
-  pinMode(NORTH_RED, OUTPUT); pinMode(NORTH_YELLOW, OUTPUT); pinMode(NORTH_GREEN, OUTPUT);
-  pinMode(SOUTH_RED, OUTPUT); pinMode(SOUTH_YELLOW, OUTPUT); pinMode(SOUTH_GREEN, OUTPUT);
-  pinMode(EAST_RED, OUTPUT);  pinMode(EAST_YELLOW, OUTPUT);  pinMode(EAST_GREEN, OUTPUT);
-  pinMode(WEST_RED, OUTPUT);  pinMode(WEST_YELLOW, OUTPUT);  pinMode(WEST_GREEN, OUTPUT);
+  pinMode(PHASE1_A_RED, OUTPUT); pinMode(PHASE1_A_YELLOW, OUTPUT); pinMode(PHASE1_A_GREEN, OUTPUT);
+  pinMode(PHASE1_B_RED, OUTPUT); pinMode(PHASE1_B_YELLOW, OUTPUT); pinMode(PHASE1_B_GREEN, OUTPUT);
+  pinMode(PHASE2_A_RED, OUTPUT);  pinMode(PHASE2_A_YELLOW, OUTPUT);  pinMode(PHASE2_A_GREEN, OUTPUT);
+  pinMode(PHASE2_B_RED, OUTPUT);  pinMode(PHASE2_B_YELLOW, OUTPUT);  pinMode(PHASE2_B_GREEN, OUTPUT);
 
   tatHet();
 
@@ -70,33 +70,33 @@ void setup() {
 }
 
 void loop() {
-  // 1. Test lần lượt từng hướng
-  Serial.println("1. Test Cum BAC: Do -> Vang -> Xanh");
-  tatHet(); digitalWrite(NORTH_RED, HIGH); delay(600);
-  tatHet(); digitalWrite(NORTH_YELLOW, HIGH); delay(600);
-  tatHet(); digitalWrite(NORTH_GREEN, HIGH); delay(600);
+  // 1. Test lần lượt từng cụm đèn theo pha
+  Serial.println("1. Test Pha 1 Cum A (Dong-Tay): Do -> Vang -> Xanh");
+  tatHet(); digitalWrite(PHASE1_A_RED, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE1_A_YELLOW, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE1_A_GREEN, HIGH); delay(600);
 
-  Serial.println("2. Test Cum NAM: Do -> Vang -> Xanh");
-  tatHet(); digitalWrite(SOUTH_RED, HIGH); delay(600);
-  tatHet(); digitalWrite(SOUTH_YELLOW, HIGH); delay(600);
-  tatHet(); digitalWrite(SOUTH_GREEN, HIGH); delay(600);
+  Serial.println("2. Test Pha 1 Cum B (Dong-Tay): Do -> Vang -> Xanh");
+  tatHet(); digitalWrite(PHASE1_B_RED, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE1_B_YELLOW, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE1_B_GREEN, HIGH); delay(600);
 
-  Serial.println("3. Test Cum DONG: Do -> Vang -> Xanh");
-  tatHet(); digitalWrite(EAST_RED, HIGH); delay(600);
-  tatHet(); digitalWrite(EAST_YELLOW, HIGH); delay(600);
-  tatHet(); digitalWrite(EAST_GREEN, HIGH); delay(600);
+  Serial.println("3. Test Pha 2 Cum A (Bac-Nam): Do -> Vang -> Xanh");
+  tatHet(); digitalWrite(PHASE2_A_RED, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE2_A_YELLOW, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE2_A_GREEN, HIGH); delay(600);
 
-  Serial.println("4. Test Cum TAY: Do -> Vang -> Xanh");
-  tatHet(); digitalWrite(WEST_RED, HIGH); delay(600);
-  tatHet(); digitalWrite(WEST_YELLOW, HIGH); delay(600);
-  tatHet(); digitalWrite(WEST_GREEN, HIGH); delay(600);
+  Serial.println("4. Test Pha 2 Cum B (Bac-Nam): Do -> Vang -> Xanh");
+  tatHet(); digitalWrite(PHASE2_B_RED, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE2_B_YELLOW, HIGH); delay(600);
+  tatHet(); digitalWrite(PHASE2_B_GREEN, HIGH); delay(600);
 
   // 2. Sáng toàn bộ đèn cùng lúc trong 2 giây
   Serial.println("5. BAT TAT CA CAC BONG DEN");
-  digitalWrite(NORTH_RED, HIGH); digitalWrite(NORTH_YELLOW, HIGH); digitalWrite(NORTH_GREEN, HIGH);
-  digitalWrite(SOUTH_RED, HIGH); digitalWrite(SOUTH_YELLOW, HIGH); digitalWrite(SOUTH_GREEN, HIGH);
-  digitalWrite(EAST_RED, HIGH);  digitalWrite(EAST_YELLOW, HIGH);  digitalWrite(EAST_GREEN, HIGH);
-  digitalWrite(WEST_RED, HIGH);  digitalWrite(WEST_YELLOW, HIGH);  digitalWrite(WEST_GREEN, HIGH);
+  digitalWrite(PHASE1_A_RED, HIGH); digitalWrite(PHASE1_A_YELLOW, HIGH); digitalWrite(PHASE1_A_GREEN, HIGH);
+  digitalWrite(PHASE1_B_RED, HIGH); digitalWrite(PHASE1_B_YELLOW, HIGH); digitalWrite(PHASE1_B_GREEN, HIGH);
+  digitalWrite(PHASE2_A_RED, HIGH);  digitalWrite(PHASE2_A_YELLOW, HIGH);  digitalWrite(PHASE2_A_GREEN, HIGH);
+  digitalWrite(PHASE2_B_RED, HIGH);  digitalWrite(PHASE2_B_YELLOW, HIGH);  digitalWrite(PHASE2_B_GREEN, HIGH);
   delay(2000);
 
   tatHet();

@@ -24,9 +24,11 @@ from database import db_manager as db
 # --------------------------------------------------------------------------
 
 app = Flask(__name__)
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 TOPIC_TIMING = "traffic/sa_ban/timing"
 TOPIC_STATUS = "traffic/sa_ban/status"
+ESP32_STATUS_TIMEOUT_SECONDS = 8
 
 # Trạng thái hệ thống thời gian thực
 traffic_data = {
@@ -41,6 +43,7 @@ traffic_data = {
     "esp32_state": "UNKNOWN",
     "esp32_phase": 0,
     "esp32_countdown": 0,
+    "esp32_active_yellow": 3,
     "esp32_wifi": False,
     "esp32_mqtt": False,
     "esp32_mode": "UNKNOWN",
@@ -61,6 +64,9 @@ def on_connect(client, userdata, flags, rc):
     else:
         traffic_data["mqtt_connected"] = False
 
+def on_disconnect(client, userdata, rc):
+    traffic_data["mqtt_connected"] = False
+
 def on_message(client, userdata, msg):
     global last_esp32_status_time
     try:
@@ -71,11 +77,12 @@ def on_message(client, userdata, msg):
             traffic_data["esp32_state"] = payload.get("state", traffic_data["esp32_state"])
             traffic_data["esp32_phase"] = payload.get("phase", traffic_data["esp32_phase"])
             traffic_data["esp32_countdown"] = payload.get("countdown", traffic_data["esp32_countdown"])
+            traffic_data["esp32_active_yellow"] = payload.get("activeYellow", traffic_data["esp32_active_yellow"])
             traffic_data["esp32_wifi"] = payload.get("wifi", traffic_data["esp32_wifi"])
             traffic_data["esp32_mqtt"] = payload.get("mqtt", traffic_data["esp32_mqtt"])
             traffic_data["esp32_mode"] = payload.get("mode", traffic_data["esp32_mode"])
             traffic_data["esp32_ip"] = payload.get("ip", traffic_data["esp32_ip"])
-            last_esp32_status_time = time.time()
+            last_esp32_status_time = time.monotonic()
             traffic_data["esp32_last_seen"] = time.strftime("%H:%M:%S")
             # Đây là phản hồi phần cứng, không ghi thành log AI mới.
             return
@@ -107,6 +114,7 @@ def on_message(client, userdata, msg):
         print(f"Lỗi đọc MQTT: {e}")
 
 mqtt_client.on_connect = on_connect
+mqtt_client.on_disconnect = on_disconnect
 mqtt_client.on_message = on_message
 
 try:
@@ -121,8 +129,12 @@ def index():
 
 @app.route("/api/status")
 def status():
-    traffic_data["esp32_online"] = (time.time() - last_esp32_status_time) <= 3
-    return jsonify(traffic_data)
+    age = time.monotonic() - last_esp32_status_time if last_esp32_status_time else None
+    return jsonify({
+        **traffic_data,
+        "esp32_online": age is not None and age <= ESP32_STATUS_TIMEOUT_SECONDS,
+        "esp32_status_age": round(age, 1) if age is not None else None,
+    })
 
 @app.route("/api/history")
 def history():

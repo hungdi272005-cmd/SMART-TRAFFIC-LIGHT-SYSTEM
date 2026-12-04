@@ -1,10 +1,13 @@
 # SMART TRAFFIC LIGHT SYSTEM (HỆ THỐNG ĐÈN GIAO THÔNG THÍCH ỨNG DÙNG AI & IOT)
 
 **Nhóm 11 - Đề tài nghiên cứu ứng dụng**
+
 * Nguyễn Ngọc Sơn (20235415)
 * Tô Huy Thông (20235435)
 * Nguyễn Đức Bảo Minh (20235378)
 * Nguyễn Mạnh Hùng (20235339)
+
+Quy ước sa bàn: **Trục 1 / N1 / Pha 1 = Đông - Tây**; **Trục 2 / N2 / Pha 2 = Bắc - Nam**.
 
 ---
 

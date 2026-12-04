@@ -11,7 +11,7 @@ function initChart() {
             labels: [],
             datasets: [
                 {
-                    label: 'Trục 1: Bắc - Nam (N1)',
+                    label: 'Trục 1: Đông - Tây (N1)',
                     data: [],
                     borderColor: '#f97316',
                     backgroundColor: 'rgba(249, 115, 22, 0.1)',
@@ -20,7 +20,7 @@ function initChart() {
                     fill: true
                 },
                 {
-                    label: 'Trục 2: Đông - Tây (N2)',
+                    label: 'Trục 2: Bắc - Nam (N2)',
                     data: [],
                     borderColor: '#0284c7',
                     backgroundColor: 'rgba(2, 132, 199, 0.1)',
@@ -54,6 +54,38 @@ function initChart() {
     });
 }
 
+function getAxisLights(state, countdown, yellow) {
+    const remaining = Math.max(0, Number(countdown) || 0);
+    const yellowSeconds = Math.max(0, Number(yellow) || 0);
+    switch (state) {
+        case 'PHASE1_GREEN':
+            return [{ color: 'green', seconds: remaining },
+                    { color: 'red', seconds: remaining + yellowSeconds }];
+        case 'PHASE1_YELLOW':
+            return [{ color: 'yellow', seconds: remaining },
+                    { color: 'red', seconds: remaining }];
+        case 'PHASE2_GREEN':
+            return [{ color: 'red', seconds: remaining + yellowSeconds },
+                    { color: 'green', seconds: remaining }];
+        case 'PHASE2_YELLOW':
+            return [{ color: 'red', seconds: remaining },
+                    { color: 'yellow', seconds: remaining }];
+        default:
+            return null;
+    }
+}
+
+function updateAxisLight(axis, light, offline) {
+    const state = document.getElementById(`light${axis}-state`);
+    const countdown = document.getElementById(`light${axis}-countdown`);
+    const names = { red: 'ĐỎ', yellow: 'VÀNG', green: 'XANH' };
+    if (state) {
+        state.className = `light-status light-${light ? light.color : 'unknown'}`;
+        state.innerText = light ? names[light.color] : (offline ? 'Mất tín hiệu ESP32' : 'Chờ ESP32');
+    }
+    if (countdown) countdown.innerText = light ? `${light.seconds} giây` : '-- giây';
+}
+
 function updateStatus() {
     fetch('/api/status')
         .then(res => res.json())
@@ -64,21 +96,18 @@ function updateStatus() {
             const green2Elem = document.getElementById('green2-val');
             const badge = document.getElementById('mqtt-badge');
             const esp32Badge = document.getElementById('esp32-badge');
-            const esp32State = document.getElementById('esp32-state');
-            const countdown = document.getElementById('countdown-val');
+            const esp32Mode = document.getElementById('esp32-mode');
 
             if (n1Elem) n1Elem.innerText = data.n1 + " xe";
             if (n2Elem) n2Elem.innerText = data.n2 + " xe";
             if (green1Elem) green1Elem.innerText = data.green1 + " giây";
             if (green2Elem) green2Elem.innerText = data.green2 + " giây";
-            if (esp32State) {
-                esp32State.innerText = data.esp32_online
-                    ? `${data.esp32_state} - ${data.esp32_mode}`
-                    : 'OFFLINE';
-            }
-            if (countdown) countdown.innerText = data.esp32_online
-                ? `${data.esp32_countdown} giây`
-                : '-- giây';
+            const lights = data.esp32_online
+                ? getAxisLights(data.esp32_state, data.esp32_countdown, data.esp32_active_yellow)
+                : null;
+            updateAxisLight(1, lights ? lights[0] : null, !data.esp32_online);
+            updateAxisLight(2, lights ? lights[1] : null, !data.esp32_online);
+            if (esp32Mode) esp32Mode.innerText = data.esp32_online ? data.esp32_mode : 'OFFLINE';
 
             if (badge) {
                 if (data.mqtt_connected) {
@@ -96,7 +125,10 @@ function updateStatus() {
                     esp32Badge.innerText = `ESP32: ONLINE (${data.esp32_last_seen})`;
                 } else {
                     esp32Badge.className = 'badge badge-offline';
-                    esp32Badge.innerText = 'ESP32: OFFLINE';
+                    const lastSeen = data.esp32_status_age === null
+                        ? 'chưa nhận dữ liệu'
+                        : `lần cuối ${data.esp32_last_seen}`;
+                    esp32Badge.innerText = `ESP32: MẤT TÍN HIỆU (${lastSeen})`;
                 }
             }
         })

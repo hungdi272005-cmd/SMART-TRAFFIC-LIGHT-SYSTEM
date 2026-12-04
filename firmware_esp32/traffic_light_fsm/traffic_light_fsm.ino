@@ -4,10 +4,10 @@
  * 
  * PHIÊN BẢN ĐÃ TỐI ƯU (BỎ ĐÈN ĐI BỘ - DỄ CẮM CHÂN 100%):
  * - Màn hình OLED SPI: D0(18), D1(23), RES(4), DC(16), CS(5)
- * - Đèn Bắc: Đỏ(13), Vàng(2) [Dùng D2 có sẵn trên bo], Xanh(14)
- * - Đèn Đông: Đỏ(25), Vàng(26), Xanh(27)
- * - Đèn Nam: Đỏ(32), Vàng(33), Xanh(19)
- * - Đèn Tây: Đỏ(21), Vàng(22), Xanh(17)
+ * - Pha 1 (Đông-Tây), cụm A: Đỏ(13), Vàng(15), Xanh(14)
+ * - Pha 1 (Đông-Tây), cụm B: Đỏ(32), Vàng(33), Xanh(19)
+ * - Pha 2 (Bắc-Nam), cụm A: Đỏ(25), Vàng(26), Xanh(27)
+ * - Pha 2 (Bắc-Nam), cụm B: Đỏ(21), Vàng(22), Xanh(17)
  */
 
 #include <WiFi.h>
@@ -38,32 +38,32 @@ const char* TOPIC_STATUS  = "traffic/sa_ban/status";
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_CLK, OLED_DC, OLED_RESET, OLED_CS);
 
 // --- 3. ĐỊNH NGHĨA CHÂN GPIO CHO 4 CỤM ĐÈN XE ---
-// Cụm 1: Hướng BẮC (Pha 1)
-#define NORTH_RED     13  // Chân D13
-#define NORTH_YELLOW  15  // Chân D15
-#define NORTH_GREEN   14  // Chân D14
+// Cụm A: Pha 1 (trục Đông-Tây)
+#define PHASE1_A_RED     13  // Chân D13
+#define PHASE1_A_YELLOW  15  // Chân D15
+#define PHASE1_A_GREEN   14  // Chân D14
 
-// Cụm 2: Hướng NAM (Pha 1)
-#define SOUTH_RED     32  // Chân D32
-#define SOUTH_YELLOW  33  // Chân D33
-#define SOUTH_GREEN   19  // Chân D19
+// Cụm B: Pha 1 (trục Đông-Tây)
+#define PHASE1_B_RED     32  // Chân D32
+#define PHASE1_B_YELLOW  33  // Chân D33
+#define PHASE1_B_GREEN   19  // Chân D19
 
-// Cụm 3: Hướng ĐÔNG (Pha 2)
-#define EAST_RED      25  // Chân D25
-#define EAST_YELLOW   26  // Chân D26
-#define EAST_GREEN    27  // Chân D27
+// Cụm A: Pha 2 (trục Bắc-Nam)
+#define PHASE2_A_RED      25  // Chân D25
+#define PHASE2_A_YELLOW   26  // Chân D26
+#define PHASE2_A_GREEN    27  // Chân D27
 
-// Cụm 4: Hướng TÂY (Pha 2)
-#define WEST_RED      21  // Chân D21
-#define WEST_YELLOW   22  // Chân D22
-#define WEST_GREEN    17  // Chân D17 (TX2)
+// Cụm B: Pha 2 (trục Bắc-Nam)
+#define PHASE2_B_RED      21  // Chân D21
+#define PHASE2_B_YELLOW   22  // Chân D22
+#define PHASE2_B_GREEN    17  // Chân D17 (TX2)
 
 // --- 4. MÁY TRẠNG THÁI HỮU HẠN (FSM) & BỘ ĐỆM ĐÔI ---
 enum TrafficState {
-  STATE_PHASE1_GREEN,   // Bắc-Nam Xanh, Đông-Tây Đỏ
-  STATE_PHASE1_YELLOW,  // Bắc-Nam Vàng, Đông-Tây Đỏ
-  STATE_PHASE2_GREEN,   // Bắc-Nam Đỏ, Đông-Tây Xanh
-  STATE_PHASE2_YELLOW   // Bắc-Nam Đỏ, Đông-Tây Vàng
+  STATE_PHASE1_GREEN,   // Đông-Tây Xanh, Bắc-Nam Đỏ
+  STATE_PHASE1_YELLOW,  // Đông-Tây Vàng, Bắc-Nam Đỏ
+  STATE_PHASE2_GREEN,   // Đông-Tây Đỏ, Bắc-Nam Xanh
+  STATE_PHASE2_YELLOW   // Đông-Tây Đỏ, Bắc-Nam Vàng
 };
 
 TrafficState currentState = STATE_PHASE1_GREEN;
@@ -131,25 +131,25 @@ void publishStatus() {
 }
 
 // --- HÀM BẬT/TẮT 4 CỤM ĐÈN ---
-void setLights(bool n_r, bool n_y, bool n_g,
-               bool s_r, bool s_y, bool s_g,
-               bool e_r, bool e_y, bool e_g,
-               bool w_r, bool w_y, bool w_g) {
-  digitalWrite(NORTH_RED, n_r);
-  digitalWrite(NORTH_YELLOW, n_y);
-  digitalWrite(NORTH_GREEN, n_g);
+void setLights(bool p1a_r, bool p1a_y, bool p1a_g,
+               bool p1b_r, bool p1b_y, bool p1b_g,
+               bool p2a_r, bool p2a_y, bool p2a_g,
+               bool p2b_r, bool p2b_y, bool p2b_g) {
+  digitalWrite(PHASE1_A_RED, p1a_r);
+  digitalWrite(PHASE1_A_YELLOW, p1a_y);
+  digitalWrite(PHASE1_A_GREEN, p1a_g);
 
-  digitalWrite(SOUTH_RED, s_r);
-  digitalWrite(SOUTH_YELLOW, s_y);
-  digitalWrite(SOUTH_GREEN, s_g);
+  digitalWrite(PHASE1_B_RED, p1b_r);
+  digitalWrite(PHASE1_B_YELLOW, p1b_y);
+  digitalWrite(PHASE1_B_GREEN, p1b_g);
 
-  digitalWrite(EAST_RED, e_r);
-  digitalWrite(EAST_YELLOW, e_y);
-  digitalWrite(EAST_GREEN, e_g);
+  digitalWrite(PHASE2_A_RED, p2a_r);
+  digitalWrite(PHASE2_A_YELLOW, p2a_y);
+  digitalWrite(PHASE2_A_GREEN, p2a_g);
 
-  digitalWrite(WEST_RED, w_r);
-  digitalWrite(WEST_YELLOW, w_y);
-  digitalWrite(WEST_GREEN, w_g);
+  digitalWrite(PHASE2_B_RED, p2b_r);
+  digitalWrite(PHASE2_B_YELLOW, p2b_y);
+  digitalWrite(PHASE2_B_GREEN, p2b_g);
 }
 
 // --- CẬP NHẬT GIAO DIỆN OLED RÕ NÉT (ĐÃ BỎ ĐI BỘ) ---
@@ -176,24 +176,24 @@ void updateOLED() {
   display.setCursor(4, 28);
   switch (currentState) {
     case STATE_PHASE1_GREEN:
-      display.printf("BAC-NAM : XANH [%2ds]\n", countdown);
+      display.printf("DONG-TAY: XANH [%2ds]\n", countdown);
       display.setCursor(4, 40);
-      display.printf("DONG-TAY:  DO  [%2ds]", countdown + activeYellow);
+      display.printf("BAC-NAM :  DO  [%2ds]", countdown + activeYellow);
       break;
     case STATE_PHASE1_YELLOW:
-      display.printf("BAC-NAM : VANG [%2ds]\n", countdown);
+      display.printf("DONG-TAY: VANG [%2ds]\n", countdown);
       display.setCursor(4, 40);
-      display.printf("DONG-TAY:  DO  [%2ds]", countdown);
+      display.printf("BAC-NAM :  DO  [%2ds]", countdown);
       break;
     case STATE_PHASE2_GREEN:
-      display.printf("BAC-NAM :  DO  [%2ds]\n", countdown + activeYellow);
+      display.printf("DONG-TAY:  DO  [%2ds]\n", countdown + activeYellow);
       display.setCursor(4, 40);
-      display.printf("DONG-TAY: XANH [%2ds]", countdown);
+      display.printf("BAC-NAM : XANH [%2ds]", countdown);
       break;
     case STATE_PHASE2_YELLOW:
-      display.printf("BAC-NAM :  DO  [%2ds]\n", countdown);
+      display.printf("DONG-TAY:  DO  [%2ds]\n", countdown);
       display.setCursor(4, 40);
-      display.printf("DONG-TAY: VANG [%2ds]", countdown);
+      display.printf("BAC-NAM : VANG [%2ds]", countdown);
       break;
   }
 
@@ -267,10 +267,10 @@ void setup() {
   Serial.begin(115200);
 
   // Cấu hình chân đèn xe là ngõ ra OUTPUT
-  pinMode(NORTH_RED, OUTPUT); pinMode(NORTH_YELLOW, OUTPUT); pinMode(NORTH_GREEN, OUTPUT);
-  pinMode(SOUTH_RED, OUTPUT); pinMode(SOUTH_YELLOW, OUTPUT); pinMode(SOUTH_GREEN, OUTPUT);
-  pinMode(EAST_RED, OUTPUT);  pinMode(EAST_YELLOW, OUTPUT);  pinMode(EAST_GREEN, OUTPUT);
-  pinMode(WEST_RED, OUTPUT);  pinMode(WEST_YELLOW, OUTPUT);  pinMode(WEST_GREEN, OUTPUT);
+  pinMode(PHASE1_A_RED, OUTPUT); pinMode(PHASE1_A_YELLOW, OUTPUT); pinMode(PHASE1_A_GREEN, OUTPUT);
+  pinMode(PHASE1_B_RED, OUTPUT); pinMode(PHASE1_B_YELLOW, OUTPUT); pinMode(PHASE1_B_GREEN, OUTPUT);
+  pinMode(PHASE2_A_RED, OUTPUT); pinMode(PHASE2_A_YELLOW, OUTPUT); pinMode(PHASE2_A_GREEN, OUTPUT);
+  pinMode(PHASE2_B_RED, OUTPUT); pinMode(PHASE2_B_YELLOW, OUTPUT); pinMode(PHASE2_B_GREEN, OUTPUT);
 
   // Khởi động OLED SPI
   if (display.begin(SSD1306_SWITCHCAPVCC)) {
@@ -358,7 +358,7 @@ void loop() {
   // --- ĐIỀU KHIỂN CÁC ĐÈN THEO PHA ---
   switch (currentState) {
     case STATE_PHASE1_GREEN:
-      // Bắc-Nam: XANH | Đông-Tây: ĐỎ
+      // Đông-Tây: XANH | Bắc-Nam: ĐỎ
       setLights(LOW, LOW, HIGH,
                 LOW, LOW, HIGH,
                 HIGH, LOW, LOW,
@@ -366,7 +366,7 @@ void loop() {
       break;
 
     case STATE_PHASE1_YELLOW:
-      // Bắc-Nam: VÀNG | Đông-Tây: ĐỎ
+      // Đông-Tây: VÀNG | Bắc-Nam: ĐỎ
       setLights(LOW, HIGH, LOW,
                 LOW, HIGH, LOW,
                 HIGH, LOW, LOW,
@@ -374,7 +374,7 @@ void loop() {
       break;
 
     case STATE_PHASE2_GREEN:
-      // Bắc-Nam: ĐỎ | Đông-Tây: XANH
+      // Đông-Tây: ĐỎ | Bắc-Nam: XANH
       setLights(HIGH, LOW, LOW,
                 HIGH, LOW, LOW,
                 LOW, LOW, HIGH,
@@ -382,7 +382,7 @@ void loop() {
       break;
 
     case STATE_PHASE2_YELLOW:
-      // Bắc-Nam: ĐỎ | Đông-Tây: VÀNG
+      // Đông-Tây: ĐỎ | Bắc-Nam: VÀNG
       setLights(HIGH, LOW, LOW,
                 HIGH, LOW, LOW,
                 LOW, HIGH, LOW,

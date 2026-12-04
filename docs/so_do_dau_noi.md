@@ -1,5 +1,7 @@
 # HƯỚNG DẪN ĐẤU DÂY VÀ BỐ TRÍ SA BÀN - NHÓM 11
 
+> **Tài liệu cũ cho mẫu 3 đèn.** Sa bàn 4 cụm đèn hiện tại dùng [sơ đồ đấu nối nâng cao](so_do_dau_noi_nang_cao.md), trong đó N1 / Pha 1 là Đông - Tây và N2 / Pha 2 là Bắc - Nam.
+
 ## 1. Nguyên lý phân pha và cắm chân GPIO trên ESP32
 
 Mỗi module đèn giao thông có 4 chân:

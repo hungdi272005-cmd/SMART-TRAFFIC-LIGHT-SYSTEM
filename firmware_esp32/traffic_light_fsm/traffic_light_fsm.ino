@@ -26,6 +26,7 @@ const char* MQTT_SERVER   = "192.168.0.103";           // Địa chỉ IP của 
 const int   MQTT_PORT     = 1883;
 const char* TOPIC_TIMING  = "traffic/sa_ban/timing";
 const char* TOPIC_STATUS  = "traffic/sa_ban/status";
+const char* TOPIC_PRIORITY = "traffic/sa_ban/priority";
 
 // --- 2. CẤU HÌNH MÀN HÌNH OLED SPI 0.96 INCH (7 CHÂN) ---
 #define SCREEN_WIDTH 128
@@ -85,6 +86,13 @@ int currentN2 = 0;
 String activeMode = "FAILSAFE";
 String pendingMode = "ADAPTIVE_AI";
 
+// Yêu cầu ưu tiên chỉ áp dụng cho lượt xanh kế tiếp của đúng trục.
+enum PriorityStage { PRIORITY_NONE, PRIORITY_QUEUED, PRIORITY_RUNNING, PRIORITY_COMPLETED };
+PriorityStage priorityStage = PRIORITY_NONE;
+int priorityAxis = 0;
+String priorityId = "";
+const int PRIORITY_GREEN_SECONDS = 40;
+
 // Bộ đếm lùi thời gian bằng millis() (Non-blocking)
 unsigned long previousMillis = 0;
 int countdown = 0;
@@ -108,10 +116,19 @@ const char* getStateName() {
   return "UNKNOWN";
 }
 
+const char* getPriorityStageName() {
+  switch (priorityStage) {
+    case PRIORITY_QUEUED: return "QUEUED";
+    case PRIORITY_RUNNING: return "RUNNING";
+    case PRIORITY_COMPLETED: return "COMPLETED";
+    default: return "NONE";
+  }
+}
+
 void publishStatus() {
   if (!client.connected()) return;
 
-  StaticJsonDocument<384> doc;
+  StaticJsonDocument<512> doc;
   doc["state"] = getStateName();
   doc["phase"] = (currentState == STATE_PHASE1_GREEN || currentState == STATE_PHASE1_YELLOW) ? 1 : 2;
   doc["countdown"] = countdown;
@@ -122,11 +139,15 @@ void publishStatus() {
   doc["n2"] = currentN2;
   doc["wifi"] = (WiFi.status() == WL_CONNECTED);
   doc["mqtt"] = client.connected();
-  doc["mode"] = (millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS) ? "FAILSAFE" : activeMode;
+  doc["mode"] = (priorityStage != PRIORITY_RUNNING && millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS)
+                    ? "FAILSAFE" : activeMode;
   doc["ip"] = WiFi.localIP().toString();
   doc["uptime"] = millis() / 1000;
+  doc["priorityId"] = priorityId;
+  doc["priorityAxis"] = priorityAxis;
+  doc["priorityState"] = getPriorityStageName();
 
-  char buffer[384];
+  char buffer[512];
   size_t length = serializeJson(doc, buffer, sizeof(buffer));
   client.publish(TOPIC_STATUS, buffer, length);
 }
@@ -213,6 +234,26 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     jsonStr += (char)payload[i];
   }
 
+  if (String(topic) == TOPIC_PRIORITY) {
+    StaticJsonDocument<192> command;
+    if (deserializeJson(command, jsonStr)) return;
+
+    String requestId = command["request_id"].as<String>();
+    int axis = command["axis"] | 0;
+    int duration = command["duration"] | 0;
+    if (requestId.length() == 0 || requestId.length() > 32 ||
+        (axis != 1 && axis != 2) || duration != PRIORITY_GREEN_SECONDS) return;
+
+    // Gói trùng ID không được xếp thành lượt ưu tiên thứ hai.
+    if (requestId == priorityId || priorityStage == PRIORITY_QUEUED ||
+        priorityStage == PRIORITY_RUNNING) return;
+    priorityId = requestId;
+    priorityAxis = axis;
+    priorityStage = PRIORITY_QUEUED;
+    lastStatusPublishTime = 0;
+    return;
+  }
+
   if (String(topic) != TOPIC_TIMING) return;
 
   StaticJsonDocument<384> doc;
@@ -255,6 +296,7 @@ void reconnectMQTT() {
     if (client.connect("ESP32_Traffic_Group11", MQTT_USERNAME, MQTT_PASSWORD)) {
       Serial.println("OK");
       client.subscribe(TOPIC_TIMING);
+      client.subscribe(TOPIC_PRIORITY);
       Serial.print("Subscribed: ");
       Serial.println(TOPIC_TIMING);
     } else {
@@ -281,6 +323,7 @@ void setup() {
 
   // Kết nối mạng
   setupWiFi();
+  client.setBufferSize(512);
   client.setServer(MQTT_SERVER, MQTT_PORT);
   client.setCallback(mqttCallback);
 
@@ -307,7 +350,8 @@ void loop() {
   }
 
   // Khi mất MQTT quá lâu, thực sự quay về chu kỳ cố định.
-  if (millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS && activeMode != "FAILSAFE") {
+  if (millis() - lastMqttReceiveTime > FAILSAFE_TIMEOUT_MS && activeMode != "FAILSAFE" &&
+      priorityStage != PRIORITY_QUEUED && priorityStage != PRIORITY_RUNNING) {
     activeGreen1 = 15;
     activeGreen2 = 15;
     activeYellow = 3;
@@ -329,16 +373,33 @@ void loop() {
         case STATE_PHASE1_GREEN:
           currentState = STATE_PHASE1_YELLOW;
           countdown = activeYellow;
+          if (priorityStage == PRIORITY_RUNNING && priorityAxis == 1) {
+            priorityStage = PRIORITY_COMPLETED;
+            activeMode = pendingMode;
+            lastStatusPublishTime = 0;
+          }
           break;
 
         case STATE_PHASE1_YELLOW:
           currentState = STATE_PHASE2_GREEN;
           countdown = activeGreen2;
+          if (priorityStage == PRIORITY_QUEUED && priorityAxis == 2) {
+            priorityStage = PRIORITY_RUNNING;
+            activeGreen2 = PRIORITY_GREEN_SECONDS;
+            activeMode = "EMERGENCY_P2";
+            countdown = PRIORITY_GREEN_SECONDS;
+            lastStatusPublishTime = 0;
+          }
           break;
 
         case STATE_PHASE2_GREEN:
           currentState = STATE_PHASE2_YELLOW;
           countdown = activeYellow;
+          if (priorityStage == PRIORITY_RUNNING && priorityAxis == 2) {
+            priorityStage = PRIORITY_COMPLETED;
+            activeMode = pendingMode;
+            lastStatusPublishTime = 0;
+          }
           break;
 
         case STATE_PHASE2_YELLOW:
@@ -349,6 +410,13 @@ void loop() {
           activeYellow = pendingYellow;
           activeMode = pendingMode;
           countdown = activeGreen1;
+          if (priorityStage == PRIORITY_QUEUED && priorityAxis == 1) {
+            priorityStage = PRIORITY_RUNNING;
+            activeGreen1 = PRIORITY_GREEN_SECONDS;
+            activeMode = "EMERGENCY_P1";
+            countdown = PRIORITY_GREEN_SECONDS;
+            lastStatusPublishTime = 0;
+          }
           break;
       }
     }

@@ -23,10 +23,10 @@
 
     <!-- 1. CÁC THẺ TRẠNG THÁI PHA GIAO THÔNG HIỆN TẠI -->
     <div class="grid">
-        <!-- TRỤC 1: ĐÔNG - TÂY -->
+        <!-- TRỤC 1: BẮC - NAM -->
         <div class="card card-1">
             <div class="card-header">
-                <span>TRỤC 1: ĐÔNG - TÂY</span>
+                <span>TRỤC 1: BẮC - NAM</span>
                 <span class="phase-tag phase-1">PHA 1</span>
             </div>
             <div class="stat">
@@ -47,10 +47,10 @@
             </div>
         </div>
 
-        <!-- TRỤC 2: BẮC - NAM -->
+        <!-- TRỤC 2: ĐÔNG - TÂY -->
         <div class="card card-2">
             <div class="card-header">
-                <span>TRỤC 2: BẮC - NAM</span>
+                <span>TRỤC 2: ĐÔNG - TÂY</span>
                 <span class="phase-tag phase-2">PHA 2</span>
             </div>
             <div class="stat">
@@ -92,11 +92,11 @@
         </div>
         <div class="stat-box">
             <div class="stat-num val-orange" id="avg-n1">0</div>
-            <div class="stat-label">Số xe TB Trục 1 (Đông - Tây)</div>
+            <div class="stat-label">Số xe TB Trục 1 (Bắc - Nam)</div>
         </div>
         <div class="stat-box">
             <div class="stat-num val-blue" id="avg-n2">0</div>
-            <div class="stat-label">Số xe TB Trục 2 (Bắc - Nam)</div>
+            <div class="stat-label">Số xe TB Trục 2 (Đông - Tây)</div>
         </div>
         <div class="stat-box">
             <div class="stat-num val-green" id="max-vehicles">0 xe</div>
@@ -110,8 +110,8 @@
         <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Yêu cầu một lượt xanh 40 giây ở trục được chọn. Nút chỉ mở lại sau khi ESP32 báo đã hoàn tất lượt ưu tiên.</p>
         <div class="btn-group">
             <button type="button" id="control-auto" class="btn-auto" onclick="setMode('AUTO')" disabled>Chế độ Tự động thích ứng (AI)</button>
-            <button type="button" id="control-p1" class="btn-p1" onclick="setMode('EMERGENCY_P1')" disabled>Ưu tiên Trục 1 (Cứu thương 40s)</button>
-            <button type="button" id="control-p2" class="btn-p2" onclick="setMode('EMERGENCY_P2')" disabled>Ưu tiên Trục 2 (Cứu hỏa 40s)</button>
+            <button type="button" id="control-p1" class="btn-p1" onclick="setMode('EMERGENCY_P1')" disabled>Ưu tiên Trục 1 Bắc - Nam (Cứu thương 40s)</button>
+            <button type="button" id="control-p2" class="btn-p2" onclick="setMode('EMERGENCY_P2')" disabled>Ưu tiên Trục 2 Đông - Tây (Cứu hỏa 40s)</button>
         </div>
         <p id="priority-status" class="priority-status" role="status" aria-live="polite">Đang kiểm tra kết nối ESP32...</p>
     </div>
@@ -127,8 +127,8 @@
                 <thead>
                     <tr>
                         <th>Thời Gian</th>
-                        <th>Trục 1 (N1)</th>
-                        <th>Trục 2 (N2)</th>
+                        <th>Trục 1 Bắc - Nam (N1)</th>
+                        <th>Trục 2 Đông - Tây (N2)</th>
                         <th>TG Xanh P1</th>
                         <th>TG Xanh P2</th>
                         <th>Chế Độ</th>

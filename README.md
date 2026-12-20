@@ -7,7 +7,7 @@
 * Nguyễn Đức Bảo Minh (20235378)
 * Nguyễn Mạnh Hùng (20235339)
 
-Quy ước sa bàn: **Trục 1 / N1 / Pha 1 = Đông - Tây**; **Trục 2 / N2 / Pha 2 = Bắc - Nam**.
+Quy ước sa bàn: **Trục 1 / N1 / Pha 1 = Bắc - Nam (ROI2)**; **Trục 2 / N2 / Pha 2 = Đông - Tây (ROI1)**.
 
 ---
 
@@ -53,6 +53,8 @@ pip install -r requirements.txt
 Mở file `configs/config.json` để chỉnh sửa nguồn camera (`0`, `1` hoặc link Wi-Fi `http://...`) và địa chỉ Mosquitto MQTT Broker.
 
 Thiết lập tên đăng nhập, mật khẩu MQTT cho AI, Dashboard, ESP32 và Broker theo [hướng dẫn xác thực MQTT](docs/mqtt_auth.md) trước khi chạy hoặc nạp firmware.
+
+Quy trình cài đặt và chạy đầy đủ trên Windows được mô tả trong [hướng dẫn triển khai](docs/DEPLOY.md).
 
 ## Ưu tiên một lượt xanh từ Dashboard
 

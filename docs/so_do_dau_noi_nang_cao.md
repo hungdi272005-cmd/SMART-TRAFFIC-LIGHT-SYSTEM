@@ -1,6 +1,6 @@
 # SƠ ĐỒ ĐẤU DÂY CHUẨN XÁC NHẤT (ESP32 DEVKIT V1 + 4 CỤM ĐÈN XE + OLED SPI)
 
-*Sơ đồ cho firmware `traffic_light_fsm.ino`: Pha 1 / N1 = Đông - Tây; Pha 2 / N2 = Bắc - Nam. Không dùng LED đi bộ.*
+*Sơ đồ cho firmware `traffic_light_fsm.ino`: Pha 1 / N1 = Bắc - Nam; Pha 2 / N2 = Đông - Tây. Không dùng LED đi bộ.*
 
 ---
 
@@ -22,10 +22,10 @@
 
 | Cụm đèn giao thông | Đèn ĐỎ (Red) | Đèn VÀNG (Yellow) | Đèn XANH (Green) | Chân GND (COM) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Cụm A: Pha 1 (Đông - Tây)** | **D13** | **D15** | **D14** | Nối vào GND chung |
-| **Cụm B: Pha 1 (Đông - Tây)** | **D32** | **D33** | **D19** | Nối vào GND chung |
-| **Cụm A: Pha 2 (Bắc - Nam)** | **D25** | **D26** | **D27** | Nối vào GND chung |
-| **Cụm B: Pha 2 (Bắc - Nam)** | **D21** | **D22** | **D17** *(in chữ TX2 hoặc D17)* | Nối vào GND chung |
+| **Cụm A: Pha 1 (Bắc - Nam)** | **D13** | **D15** | **D14** | Nối vào GND chung |
+| **Cụm B: Pha 1 (Bắc - Nam)** | **D32** | **D33** | **D19** | Nối vào GND chung |
+| **Cụm A: Pha 2 (Đông - Tây)** | **D25** | **D26** | **D27** | Nối vào GND chung |
+| **Cụm B: Pha 2 (Đông - Tây)** | **D21** | **D22** | **D17** *(in chữ TX2 hoặc D17)* | Nối vào GND chung |
 
 ---
 

@@ -66,7 +66,7 @@ def mouse_callback(event, x, y, flags, param):
                 all_rois["roi_lane1"] = list(current_points)
                 current_points = []
                 current_lane = 2
-                print(">> DA XONG ROI 1 (Truc Bac - Nam)! Hay click 4 diem cho ROI 2 (Truc Dong - Tay).")
+                print(">> DA XONG ROI 1 (Truc Dong - Tay)! Hay click 4 diem cho ROI 2 (Truc Bac - Nam).")
             elif current_lane == 2:
                 all_rois["roi_lane2"] = list(current_points)
                 current_points = []
@@ -78,8 +78,8 @@ cv2.resizeWindow("ROI SELECTOR - NHOM 11", 1100, 620)
 cv2.setMouseCallback("ROI SELECTOR - NHOM 11", mouse_callback)
 
 print("\n=== HUONG DAN CHON ROI ===")
-print("1. Click 4 diem de khoanh vung cho TRUC 1 (Bac - Nam: vung co xe cho)")
-print("2. Click tiep 4 diem de khoanh vung cho TRUC 2 (Dong - Tay: vung co xe cho)")
+print("1. Click 4 diem de khoanh vung cho ROI 1 (Dong - Tay: vung co xe cho)")
+print("2. Click tiep 4 diem de khoanh vung cho ROI 2 (Bac - Nam: vung co xe cho)")
 print("3. Nhan 's' de LUU, 'r' de RESET, 'q' de THOAT.\n")
 
 while True:
@@ -97,14 +97,14 @@ while True:
     if len(all_rois["roi_lane1"]) == 4:
         pts1 = np.array(all_rois["roi_lane1"], np.int32).reshape((-1, 1, 2))
         cv2.polylines(display_frame, [pts1], isClosed=True, color=(0, 140, 255), thickness=2)
-        cv2.putText(display_frame, "ROI 1: BAC - NAM", (all_rois["roi_lane1"][0][0], all_rois["roi_lane1"][0][1] - 10),
+        cv2.putText(display_frame, "ROI 1: DONG - TAY", (all_rois["roi_lane1"][0][0], all_rois["roi_lane1"][0][1] - 10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 140, 255), 2)
 
     # Vẽ ROI 2 (Màu Vàng / Xanh dương)
     if len(all_rois["roi_lane2"]) == 4:
         pts2 = np.array(all_rois["roi_lane2"], np.int32).reshape((-1, 1, 2))
         cv2.polylines(display_frame, [pts2], isClosed=True, color=(255, 180, 0), thickness=2)
-        cv2.putText(display_frame, "ROI 2: DONG - TAY", (all_rois["roi_lane2"][0][0], all_rois["roi_lane2"][0][1] - 10),
+        cv2.putText(display_frame, "ROI 2: BAC - NAM", (all_rois["roi_lane2"][0][0], all_rois["roi_lane2"][0][1] - 10),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 180, 0), 2)
 
     # Vẽ các điểm đang click
@@ -115,10 +115,10 @@ while True:
 
     # Hiển thị thanh trạng thái
     if current_lane == 1:
-        tip = f"Dang chon ROI 1 (Bac - Nam): {len(current_points)}/4 diem"
+        tip = f"Dang chon ROI 1 (Dong - Tay): {len(current_points)}/4 diem"
         color = (0, 140, 255)
     elif current_lane == 2:
-        tip = f"Dang chon ROI 2 (Dong - Tay): {len(current_points)}/4 diem"
+        tip = f"Dang chon ROI 2 (Bac - Nam): {len(current_points)}/4 diem"
         color = (255, 180, 0)
     else:
         tip = "DA CHON DU 2 VUNG! Nhan 's' de LUU, 'r' de RESET"

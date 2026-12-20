@@ -217,8 +217,10 @@ while True:
     # Moving Average
     lane1_history.append(raw_count_1)
     lane2_history.append(raw_count_2)
-    n1 = int(round(np.mean(lane1_history)))
-    n2 = int(round(np.mean(lane2_history)))
+    # ROI 2 is Bắc-Nam (N1 / Pha 1); ROI 1 is Đông-Tây (N2 / Pha 2).
+    # Keep the moving averages attached to the physical axis, not ROI order.
+    n1 = int(round(np.mean(lane2_history)))
+    n2 = int(round(np.mean(lane1_history)))
 
     # Thuật toán tính T_green
     total_vehicles = n1 + n2
@@ -258,11 +260,11 @@ while True:
 
     cv2.line(hud, (15, 35), (hud_w - 15, 35), (100, 100, 100), 1)
 
-    cv2.putText(hud, f"[TRUC 1: DONG - TAY]", (15, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 140, 255), 1)
+    cv2.putText(hud, f"[TRUC 1: BAC - NAM]", (15, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 140, 255), 1)
     cv2.putText(hud, f"So xe N1: {n1} xe", (15, 85), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
     cv2.putText(hud, f"TG Xanh: {t_green1} giay", (15, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
 
-    cv2.putText(hud, f"[TRUC 2: BAC - NAM]", (220, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 180, 0), 1)
+    cv2.putText(hud, f"[TRUC 2: DONG - TAY]", (220, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 180, 0), 1)
     cv2.putText(hud, f"So xe N2: {n2} xe", (220, 85), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1)
     cv2.putText(hud, f"TG Xanh: {t_green2} giay", (220, 110), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 0), 2)
 

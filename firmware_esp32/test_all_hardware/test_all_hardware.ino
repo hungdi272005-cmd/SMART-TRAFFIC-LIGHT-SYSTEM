@@ -19,7 +19,7 @@
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_CLK, OLED_DC, OLED_RESET, OLED_CS);
 
-// --- CHÂN 4 CỤM ĐÈN: PHA 1 ĐÔNG-TÂY, PHA 2 BẮC-NAM ---
+// --- CHÂN 4 CỤM ĐÈN: PHA 1 BẮC-NAM, PHA 2 ĐÔNG-TÂY ---
 #define PHASE1_A_RED     13
 #define PHASE1_A_YELLOW  15
 #define PHASE1_A_GREEN   14
@@ -71,22 +71,22 @@ void setup() {
 
 void loop() {
   // 1. Test lần lượt từng cụm đèn theo pha
-  Serial.println("1. Test Pha 1 Cum A (Dong-Tay): Do -> Vang -> Xanh");
+  Serial.println("1. Test Pha 1 Cum A (Bac-Nam): Do -> Vang -> Xanh");
   tatHet(); digitalWrite(PHASE1_A_RED, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE1_A_YELLOW, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE1_A_GREEN, HIGH); delay(600);
 
-  Serial.println("2. Test Pha 1 Cum B (Dong-Tay): Do -> Vang -> Xanh");
+  Serial.println("2. Test Pha 1 Cum B (Bac-Nam): Do -> Vang -> Xanh");
   tatHet(); digitalWrite(PHASE1_B_RED, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE1_B_YELLOW, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE1_B_GREEN, HIGH); delay(600);
 
-  Serial.println("3. Test Pha 2 Cum A (Bac-Nam): Do -> Vang -> Xanh");
+  Serial.println("3. Test Pha 2 Cum A (Dong-Tay): Do -> Vang -> Xanh");
   tatHet(); digitalWrite(PHASE2_A_RED, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE2_A_YELLOW, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE2_A_GREEN, HIGH); delay(600);
 
-  Serial.println("4. Test Pha 2 Cum B (Bac-Nam): Do -> Vang -> Xanh");
+  Serial.println("4. Test Pha 2 Cum B (Dong-Tay): Do -> Vang -> Xanh");
   tatHet(); digitalWrite(PHASE2_B_RED, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE2_B_YELLOW, HIGH); delay(600);
   tatHet(); digitalWrite(PHASE2_B_GREEN, HIGH); delay(600);

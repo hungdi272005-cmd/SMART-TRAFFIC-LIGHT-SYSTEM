@@ -4,10 +4,10 @@
  * 
  * PHIÊN BẢN ĐÃ TỐI ƯU (BỎ ĐÈN ĐI BỘ - DỄ CẮM CHÂN 100%):
  * - Màn hình OLED SPI: D0(18), D1(23), RES(4), DC(16), CS(5)
- * - Pha 1 (Đông-Tây), cụm A: Đỏ(13), Vàng(15), Xanh(14)
- * - Pha 1 (Đông-Tây), cụm B: Đỏ(32), Vàng(33), Xanh(19)
- * - Pha 2 (Bắc-Nam), cụm A: Đỏ(25), Vàng(26), Xanh(27)
- * - Pha 2 (Bắc-Nam), cụm B: Đỏ(21), Vàng(22), Xanh(17)
+ * - Pha 1 (Bắc-Nam), cụm A: Đỏ(13), Vàng(15), Xanh(14)
+ * - Pha 1 (Bắc-Nam), cụm B: Đỏ(32), Vàng(33), Xanh(19)
+ * - Pha 2 (Đông-Tây), cụm A: Đỏ(25), Vàng(26), Xanh(27)
+ * - Pha 2 (Đông-Tây), cụm B: Đỏ(21), Vàng(22), Xanh(17)
  */
 
 #include <WiFi.h>
@@ -40,32 +40,32 @@ const char* TOPIC_PRIORITY = "traffic/sa_ban/priority";
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_CLK, OLED_DC, OLED_RESET, OLED_CS);
 
 // --- 3. ĐỊNH NGHĨA CHÂN GPIO CHO 4 CỤM ĐÈN XE ---
-// Cụm A: Pha 1 (trục Đông-Tây)
+// Cụm A: Pha 1 (trục Bắc-Nam)
 #define PHASE1_A_RED     13  // Chân D13
 #define PHASE1_A_YELLOW  15  // Chân D15
 #define PHASE1_A_GREEN   14  // Chân D14
 
-// Cụm B: Pha 1 (trục Đông-Tây)
+// Cụm B: Pha 1 (trục Bắc-Nam)
 #define PHASE1_B_RED     32  // Chân D32
 #define PHASE1_B_YELLOW  33  // Chân D33
 #define PHASE1_B_GREEN   19  // Chân D19
 
-// Cụm A: Pha 2 (trục Bắc-Nam)
+// Cụm A: Pha 2 (trục Đông-Tây)
 #define PHASE2_A_RED      25  // Chân D25
 #define PHASE2_A_YELLOW   26  // Chân D26
 #define PHASE2_A_GREEN    27  // Chân D27
 
-// Cụm B: Pha 2 (trục Bắc-Nam)
+// Cụm B: Pha 2 (trục Đông-Tây)
 #define PHASE2_B_RED      21  // Chân D21
 #define PHASE2_B_YELLOW   22  // Chân D22
 #define PHASE2_B_GREEN    17  // Chân D17 (TX2)
 
 // --- 4. MÁY TRẠNG THÁI HỮU HẠN (FSM) & BỘ ĐỆM ĐÔI ---
 enum TrafficState {
-  STATE_PHASE1_GREEN,   // Đông-Tây Xanh, Bắc-Nam Đỏ
-  STATE_PHASE1_YELLOW,  // Đông-Tây Vàng, Bắc-Nam Đỏ
-  STATE_PHASE2_GREEN,   // Đông-Tây Đỏ, Bắc-Nam Xanh
-  STATE_PHASE2_YELLOW   // Đông-Tây Đỏ, Bắc-Nam Vàng
+  STATE_PHASE1_GREEN,   // Bắc-Nam Xanh, Đông-Tây Đỏ
+  STATE_PHASE1_YELLOW,  // Bắc-Nam Vàng, Đông-Tây Đỏ
+  STATE_PHASE2_GREEN,   // Bắc-Nam Đỏ, Đông-Tây Xanh
+  STATE_PHASE2_YELLOW   // Bắc-Nam Đỏ, Đông-Tây Vàng
 };
 
 TrafficState currentState = STATE_PHASE1_GREEN;
@@ -198,24 +198,24 @@ void updateOLED() {
   display.setCursor(4, 28);
   switch (currentState) {
     case STATE_PHASE1_GREEN:
-      display.printf("DONG-TAY: XANH [%2ds]\n", countdown);
+      display.printf("BAC-NAM : XANH [%2ds]\n", countdown);
       display.setCursor(4, 40);
-      display.printf("BAC-NAM :  DO  [%2ds]", countdown + activeYellow);
+      display.printf("DONG-TAY:  DO  [%2ds]", countdown + activeYellow);
       break;
     case STATE_PHASE1_YELLOW:
-      display.printf("DONG-TAY: VANG [%2ds]\n", countdown);
+      display.printf("BAC-NAM : VANG [%2ds]\n", countdown);
       display.setCursor(4, 40);
-      display.printf("BAC-NAM :  DO  [%2ds]", countdown);
+      display.printf("DONG-TAY:  DO  [%2ds]", countdown);
       break;
     case STATE_PHASE2_GREEN:
-      display.printf("DONG-TAY:  DO  [%2ds]\n", countdown + activeYellow);
+      display.printf("BAC-NAM :  DO  [%2ds]\n", countdown + activeYellow);
       display.setCursor(4, 40);
-      display.printf("BAC-NAM : XANH [%2ds]", countdown);
+      display.printf("DONG-TAY: XANH [%2ds]", countdown);
       break;
     case STATE_PHASE2_YELLOW:
-      display.printf("DONG-TAY:  DO  [%2ds]\n", countdown);
+      display.printf("BAC-NAM :  DO  [%2ds]\n", countdown);
       display.setCursor(4, 40);
-      display.printf("BAC-NAM : VANG [%2ds]", countdown);
+      display.printf("DONG-TAY: VANG [%2ds]", countdown);
       break;
   }
 
@@ -427,7 +427,7 @@ void loop() {
   // --- ĐIỀU KHIỂN CÁC ĐÈN THEO PHA ---
   switch (currentState) {
     case STATE_PHASE1_GREEN:
-      // Đông-Tây: XANH | Bắc-Nam: ĐỎ
+      // Bắc-Nam: XANH | Đông-Tây: ĐỎ
       setLights(LOW, LOW, HIGH,
                 LOW, LOW, HIGH,
                 HIGH, LOW, LOW,
@@ -435,7 +435,7 @@ void loop() {
       break;
 
     case STATE_PHASE1_YELLOW:
-      // Đông-Tây: VÀNG | Bắc-Nam: ĐỎ
+      // Bắc-Nam: VÀNG | Đông-Tây: ĐỎ
       setLights(LOW, HIGH, LOW,
                 LOW, HIGH, LOW,
                 HIGH, LOW, LOW,
@@ -443,7 +443,7 @@ void loop() {
       break;
 
     case STATE_PHASE2_GREEN:
-      // Đông-Tây: ĐỎ | Bắc-Nam: XANH
+      // Bắc-Nam: ĐỎ | Đông-Tây: XANH
       setLights(HIGH, LOW, LOW,
                 HIGH, LOW, LOW,
                 LOW, LOW, HIGH,
@@ -451,7 +451,7 @@ void loop() {
       break;
 
     case STATE_PHASE2_YELLOW:
-      // Đông-Tây: ĐỎ | Bắc-Nam: VÀNG
+      // Bắc-Nam: ĐỎ | Đông-Tây: VÀNG
       setLights(HIGH, LOW, LOW,
                 HIGH, LOW, LOW,
                 LOW, HIGH, LOW,

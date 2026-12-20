@@ -42,7 +42,7 @@ function initChart() {
             labels: [],
             datasets: [
                 {
-                    label: 'Trục 1: Đông - Tây (N1)',
+                    label: 'Trục 1: Bắc - Nam (N1)',
                     data: [],
                     borderColor: '#f97316',
                     backgroundColor: 'rgba(249, 115, 22, 0.1)',
@@ -51,7 +51,7 @@ function initChart() {
                     fill: true
                 },
                 {
-                    label: 'Trục 2: Bắc - Nam (N2)',
+                    label: 'Trục 2: Đông - Tây (N2)',
                     data: [],
                     borderColor: '#0284c7',
                     backgroundColor: 'rgba(2, 132, 199, 0.1)',

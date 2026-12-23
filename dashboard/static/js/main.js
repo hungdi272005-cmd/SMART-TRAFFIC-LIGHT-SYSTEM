@@ -1,253 +1,209 @@
-// Khởi tạo biến biểu đồ
-let trafficChart = null;
-let controlSubmitting = false;
-let controlError = '';
-let controlErrorUntil = 0;
-let statusRequestVersion = 0;
+// Dashboard: hỏi API định kỳ, vẽ biểu đồ và gửi lệnh ưu tiên.
+const LIVE_INTERVAL_MS = 1000;
+const HISTORY_INTERVAL_MS = 2000;
+const ERROR_SHOW_MS = 10000;
+const TABLE_ROWS = 10;
+const CONTROL_IDS = ['control-auto', 'control-p1', 'control-p2'];
+const LIGHT_NAMES = { red: 'ĐỎ', yellow: 'VÀNG', green: 'XANH' };
+const READY_TEXT = 'Sẵn sàng nhận yêu cầu ưu tiên.';
 
-function renderPriorityControls(data) {
-    const buttons = [document.getElementById('control-auto'),
-                     document.getElementById('control-p1'),
-                     document.getElementById('control-p2')];
-    const status = document.getElementById('priority-status');
-    const priority = data?.priority || { active: false, axis: 0, stage: 'IDLE', message: '' };
+// Màu đèn [trục 1, trục 2] theo trạng thái ESP32; true = đèn đỏ phải chờ thêm thời gian vàng.
+const LIGHT_TABLE = {
+    PHASE1_GREEN:  [['green', false], ['red', true]],
+    PHASE1_YELLOW: [['yellow', false], ['red', false]],
+    PHASE2_GREEN:  [['red', true], ['green', false]],
+    PHASE2_YELLOW: [['red', false], ['yellow', false]],
+};
+
+const ui = { chart: null, sending: false, error: '', errorUntil: 0, liveTicket: 0 };
+
+const byId = id => document.getElementById(id);
+function setText(id, text) {
+    const el = byId(id);
+    if (el) el.innerText = text;
+}
+function escapeHtml(value) {
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    return String(value).replace(/[&<>"']/g, ch => map[ch]);
+}
+
+// ---------------------------------------------------------------- bảng điều khiển
+function controlMessage(data, priority, connected) {
+    if (ui.sending) return 'Đang gửi yêu cầu tới Dashboard...';
+    if (ui.error && Date.now() < ui.errorUntil) return ui.error;
+    if (!data) return 'Không truy cập được Dashboard.';
+    if (priority.active) {
+        const extra = priority.stage === 'RUNNING' ? ` Còn ${data.esp32_countdown} giây xanh.` : '';
+        return (priority.message || READY_TEXT) + extra;
+    }
+    if (!connected) return 'Cần MQTT và ESP32 trực tuyến để gửi lệnh ưu tiên.';
+    return priority.message || READY_TEXT;
+}
+
+function paintControlPanel(data) {
+    const priority = data?.priority || { active: false, stage: 'IDLE', message: '' };
     const connected = Boolean(data?.mqtt_connected && data?.esp32_online);
-    const locked = controlSubmitting || priority.active || !connected;
-    buttons.forEach(button => { if (button) button.disabled = locked; });
+    const locked = ui.sending || priority.active || !connected;
+    CONTROL_IDS.forEach(id => {
+        const button = byId(id);
+        if (button) button.disabled = locked;
+    });
+    setText('priority-status', controlMessage(data, priority, connected));
+}
 
-    if (!status) return;
-    if (controlSubmitting) {
-        status.innerText = 'Đang gửi yêu cầu tới Dashboard...';
-    } else if (controlError && Date.now() < controlErrorUntil) {
-        status.innerText = controlError;
-    } else if (!data) {
-        status.innerText = 'Không truy cập được Dashboard.';
-    } else if (priority.active) {
-        const seconds = priority.stage === 'RUNNING' ? ` Còn ${data.esp32_countdown} giây xanh.` : '';
-        status.innerText = (priority.message || 'Sẵn sàng nhận yêu cầu ưu tiên.') + seconds;
-    } else if (!connected) {
-        status.innerText = 'Cần MQTT và ESP32 trực tuyến để gửi lệnh ưu tiên.';
-    } else {
-        status.innerText = priority.message || 'Sẵn sàng nhận yêu cầu ưu tiên.';
+// ---------------------------------------------------------------- trạng thái trực tiếp
+function lightsForState(state, countdown, yellow) {
+    const row = LIGHT_TABLE[state];
+    if (!row) return null;
+    const left = Math.max(0, Number(countdown) || 0);
+    const extra = Math.max(0, Number(yellow) || 0);
+    return row.map(([color, waitsYellow]) => ({ color, seconds: left + (waitsYellow ? extra : 0) }));
+}
+
+function paintAxisLight(axis, light, offline) {
+    const el = byId(`light${axis}-state`);
+    if (el) {
+        el.className = `light-status light-${light ? light.color : 'unknown'}`;
+        el.innerText = light ? LIGHT_NAMES[light.color] : (offline ? 'Mất tín hiệu ESP32' : 'Chờ ESP32');
+    }
+    setText(`light${axis}-countdown`, light ? `${light.seconds} giây` : '-- giây');
+}
+
+function paintBadge(id, online, text) {
+    const el = byId(id);
+    if (!el) return;
+    el.className = `badge ${online ? 'badge-online' : 'badge-offline'}`;
+    el.innerText = text;
+}
+
+function paintLive(data) {
+    paintControlPanel(data);
+    setText('n1-val', `${data.n1} xe`);
+    setText('n2-val', `${data.n2} xe`);
+    setText('green1-val', `${data.green1} giây`);
+    setText('green2-val', `${data.green2} giây`);
+
+    const online = data.esp32_online;
+    const lights = online ? lightsForState(data.esp32_state, data.esp32_countdown, data.esp32_active_yellow) : null;
+    [1, 2].forEach(axis => paintAxisLight(axis, lights ? lights[axis - 1] : null, !online));
+    setText('esp32-mode', online ? data.esp32_mode : 'OFFLINE');
+
+    paintBadge('mqtt-badge', data.mqtt_connected, `MQTT: ${data.mqtt_connected ? 'ONLINE' : 'OFFLINE'}`);
+    const lastSeen = data.esp32_status_age === null ? 'chưa nhận dữ liệu' : `lần cuối ${data.esp32_last_seen}`;
+    paintBadge('esp32-badge', online,
+        online ? `ESP32: ONLINE (${data.esp32_last_seen})` : `ESP32: MẤT TÍN HIỆU (${lastSeen})`);
+}
+
+async function refreshLive() {
+    const ticket = ++ui.liveTicket;   // Bỏ qua phản hồi cũ đến muộn
+    try {
+        const data = await (await fetch('/api/status')).json();
+        if (ticket === ui.liveTicket) paintLive(data);
+    } catch (err) {
+        if (ticket !== ui.liveTicket) return;
+        paintControlPanel(null);
+        console.error('Lỗi cập nhật status:', err);
     }
 }
 
-function initChart() {
-    const ctx = document.getElementById('trafficChart');
-    if (!ctx) return;
+// ---------------------------------------------------------------- lịch sử & biểu đồ
+function axisDataset(label, line, fill) {
+    return { label, data: [], borderColor: line, backgroundColor: fill, borderWidth: 2, tension: 0.3, fill: true };
+}
 
-    trafficChart = new Chart(ctx, {
+function createDensityChart() {
+    const canvas = byId('trafficChart');
+    if (!canvas || typeof Chart === 'undefined') return null;
+    const grid = { color: '#334155' };
+    return new Chart(canvas, {
         type: 'line',
         data: {
             labels: [],
             datasets: [
-                {
-                    label: 'Trục 1: Bắc - Nam (N1)',
-                    data: [],
-                    borderColor: '#f97316',
-                    backgroundColor: 'rgba(249, 115, 22, 0.1)',
-                    borderWidth: 2,
-                    tension: 0.3,
-                    fill: true
-                },
-                {
-                    label: 'Trục 2: Đông - Tây (N2)',
-                    data: [],
-                    borderColor: '#0284c7',
-                    backgroundColor: 'rgba(2, 132, 199, 0.1)',
-                    borderWidth: 2,
-                    tension: 0.3,
-                    fill: true
-                }
-            ]
+                axisDataset('Trục 1: Bắc - Nam (N1)', '#f97316', 'rgba(249, 115, 22, 0.1)'),
+                axisDataset('Trục 2: Đông - Tây (N2)', '#0284c7', 'rgba(2, 132, 199, 0.1)'),
+            ],
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-                x: {
-                    grid: { color: '#334155' },
-                    ticks: { color: '#94a3b8' }
-                },
-                y: {
-                    beginAtZero: true,
-                    suggestedMax: 8,
-                    grid: { color: '#334155' },
-                    ticks: { color: '#94a3b8', stepSize: 1 }
-                }
+                x: { grid, ticks: { color: '#94a3b8' } },
+                y: { beginAtZero: true, suggestedMax: 8, grid, ticks: { color: '#94a3b8', stepSize: 1 } },
             },
-            plugins: {
-                legend: {
-                    labels: { color: '#f8fafc', font: { size: 13 } }
-                }
-            }
-        }
+            plugins: { legend: { labels: { color: '#f8fafc', font: { size: 13 } } } },
+        },
     });
 }
 
-function getAxisLights(state, countdown, yellow) {
-    const remaining = Math.max(0, Number(countdown) || 0);
-    const yellowSeconds = Math.max(0, Number(yellow) || 0);
-    switch (state) {
-        case 'PHASE1_GREEN':
-            return [{ color: 'green', seconds: remaining },
-                    { color: 'red', seconds: remaining + yellowSeconds }];
-        case 'PHASE1_YELLOW':
-            return [{ color: 'yellow', seconds: remaining },
-                    { color: 'red', seconds: remaining }];
-        case 'PHASE2_GREEN':
-            return [{ color: 'red', seconds: remaining + yellowSeconds },
-                    { color: 'green', seconds: remaining }];
-        case 'PHASE2_YELLOW':
-            return [{ color: 'red', seconds: remaining },
-                    { color: 'yellow', seconds: remaining }];
-        default:
-            return null;
+function historyRow(r) {
+    const tag = r.mode === 'AUTO' || r.mode === 'ADAPTIVE_AI' ? 'tag-auto' : 'tag-emergency';
+    return `<tr>
+        <td class="cell-time">${escapeHtml(r.full_time)}</td>
+        <td class="val-orange cell-strong">${escapeHtml(r.n1)} xe</td>
+        <td class="val-blue cell-strong">${escapeHtml(r.n2)} xe</td>
+        <td>${escapeHtml(r.green1)}s</td>
+        <td>${escapeHtml(r.green2)}s</td>
+        <td><span class="mode-tag ${tag}">${escapeHtml(r.mode)}</span></td>
+    </tr>`;
+}
+
+function paintHistory({ history = [], stats = {} }) {
+    setText('total-logs', stats.total_records);
+    setText('avg-n1', `${stats.avg_n1} xe`);
+    setText('avg-n2', `${stats.avg_n2} xe`);
+    setText('max-vehicles', `${Math.max(stats.max_n1, stats.max_n2)} xe`);
+    if (!history.length) return;
+
+    if (ui.chart) {
+        ui.chart.data.labels = history.map(r => r.time);
+        ui.chart.data.datasets[0].data = history.map(r => r.n1);
+        ui.chart.data.datasets[1].data = history.map(r => r.n2);
+        ui.chart.update('none');   // Cập nhật không hiệu ứng để khỏi giật
+    }
+    const body = byId('db-table-body');
+    if (body) body.innerHTML = history.slice(-TABLE_ROWS).reverse().map(historyRow).join('');
+}
+
+async function refreshHistory() {
+    try {
+        paintHistory(await (await fetch('/api/history')).json());
+    } catch (err) {
+        console.error('Lỗi cập nhật history DB:', err);
     }
 }
 
-function updateAxisLight(axis, light, offline) {
-    const state = document.getElementById(`light${axis}-state`);
-    const countdown = document.getElementById(`light${axis}-countdown`);
-    const names = { red: 'ĐỎ', yellow: 'VÀNG', green: 'XANH' };
-    if (state) {
-        state.className = `light-status light-${light ? light.color : 'unknown'}`;
-        state.innerText = light ? names[light.color] : (offline ? 'Mất tín hiệu ESP32' : 'Chờ ESP32');
-    }
-    if (countdown) countdown.innerText = light ? `${light.seconds} giây` : '-- giây';
-}
-
-function updateStatus() {
-    const requestVersion = ++statusRequestVersion;
-    fetch('/api/status')
-        .then(res => res.json())
-        .then(data => {
-            if (requestVersion !== statusRequestVersion) return;
-            renderPriorityControls(data);
-            const n1Elem = document.getElementById('n1-val');
-            const n2Elem = document.getElementById('n2-val');
-            const green1Elem = document.getElementById('green1-val');
-            const green2Elem = document.getElementById('green2-val');
-            const badge = document.getElementById('mqtt-badge');
-            const esp32Badge = document.getElementById('esp32-badge');
-            const esp32Mode = document.getElementById('esp32-mode');
-
-            if (n1Elem) n1Elem.innerText = data.n1 + " xe";
-            if (n2Elem) n2Elem.innerText = data.n2 + " xe";
-            if (green1Elem) green1Elem.innerText = data.green1 + " giây";
-            if (green2Elem) green2Elem.innerText = data.green2 + " giây";
-            const lights = data.esp32_online
-                ? getAxisLights(data.esp32_state, data.esp32_countdown, data.esp32_active_yellow)
-                : null;
-            updateAxisLight(1, lights ? lights[0] : null, !data.esp32_online);
-            updateAxisLight(2, lights ? lights[1] : null, !data.esp32_online);
-            if (esp32Mode) esp32Mode.innerText = data.esp32_online ? data.esp32_mode : 'OFFLINE';
-
-            if (badge) {
-                if (data.mqtt_connected) {
-                    badge.className = 'badge badge-online';
-                    badge.innerText = 'MQTT: ONLINE';
-                } else {
-                    badge.className = 'badge badge-offline';
-                    badge.innerText = 'MQTT: OFFLINE';
-                }
-            }
-
-            if (esp32Badge) {
-                if (data.esp32_online) {
-                    esp32Badge.className = 'badge badge-online';
-                    esp32Badge.innerText = `ESP32: ONLINE (${data.esp32_last_seen})`;
-                } else {
-                    esp32Badge.className = 'badge badge-offline';
-                    const lastSeen = data.esp32_status_age === null
-                        ? 'chưa nhận dữ liệu'
-                        : `lần cuối ${data.esp32_last_seen}`;
-                    esp32Badge.innerText = `ESP32: MẤT TÍN HIỆU (${lastSeen})`;
-                }
-            }
-        })
-        .catch(err => {
-            if (requestVersion !== statusRequestVersion) return;
-            renderPriorityControls(null);
-            console.error("Lỗi cập nhật status:", err);
-        });
-}
-
-function updateHistoryAndStats() {
-    fetch('/api/history')
-        .then(res => res.json())
-        .then(res => {
-            const logs = res.history || [];
-            const stats = res.stats || {};
-
-            // 1. Cập nhật thống kê
-            const totalElem = document.getElementById('total-logs');
-            const avgN1Elem = document.getElementById('avg-n1');
-            const avgN2Elem = document.getElementById('avg-n2');
-            const maxElem = document.getElementById('max-vehicles');
-
-            if (totalElem) totalElem.innerText = stats.total_records;
-            if (avgN1Elem) avgN1Elem.innerText = stats.avg_n1 + " xe";
-            if (avgN2Elem) avgN2Elem.innerText = stats.avg_n2 + " xe";
-            if (maxElem) maxElem.innerText = Math.max(stats.max_n1, stats.max_n2) + " xe";
-
-            // 2. Cập nhật biểu đồ Chart.js
-            if (trafficChart && logs.length > 0) {
-                trafficChart.data.labels = logs.map(l => l.time);
-                trafficChart.data.datasets[0].data = logs.map(l => l.n1);
-                trafficChart.data.datasets[1].data = logs.map(l => l.n2);
-                trafficChart.update('none'); // Cập nhật mượt mà không giật
-            }
-
-            // 3. Cập nhật bảng dữ liệu lịch sử
-            const tbody = document.getElementById('db-table-body');
-            if (tbody && logs.length > 0) {
-                const recentLogs = [...logs].reverse().slice(0, 10);
-                tbody.innerHTML = recentLogs.map(l => `
-                    <tr>
-                        <td style="color: #94a3b8;">${l.full_time}</td>
-                        <td class="val-orange" style="font-weight: bold;">${l.n1} xe</td>
-                        <td class="val-blue" style="font-weight: bold;">${l.n2} xe</td>
-                        <td>${l.green1}s</td>
-                        <td>${l.green2}s</td>
-                        <td><span class="mode-tag ${l.mode === 'AUTO' || l.mode === 'ADAPTIVE_AI' ? 'tag-auto' : 'tag-emergency'}">${l.mode}</span></td>
-                    </tr>
-                `).join('');
-            }
-        })
-        .catch(err => console.error("Lỗi cập nhật history DB:", err));
-}
-
-async function setMode(mode) {
-    if (controlSubmitting) return;
-    controlSubmitting = true;
-    controlError = '';
-    renderPriorityControls(null);
+// ---------------------------------------------------------------- gửi lệnh
+async function sendCommand(mode) {
+    if (ui.sending) return;
+    ui.sending = true;
+    ui.error = '';
+    paintControlPanel(null);
     try {
         const response = await fetch('/api/control', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ mode })
+            body: JSON.stringify({ mode }),
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || 'Không gửi được lệnh ưu tiên.');
-        updateHistoryAndStats();
+        refreshHistory();
     } catch (err) {
-        controlError = err.message;
-        controlErrorUntil = Date.now() + 10000;
+        ui.error = err.message;
+        ui.errorUntil = Date.now() + ERROR_SHOW_MS;
         console.error('Lỗi gửi lệnh ưu tiên:', err);
     } finally {
-        controlSubmitting = false;
-        updateStatus();
+        ui.sending = false;
+        refreshLive();
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    initChart();
-    updateStatus();
-    updateHistoryAndStats();
-
-    // Lặp cập nhật
-    setInterval(updateStatus, 1000);
-    setInterval(updateHistoryAndStats, 2000);
+    ui.chart = createDensityChart();
+    document.querySelectorAll('[data-mode]').forEach(button =>
+        button.addEventListener('click', () => sendCommand(button.dataset.mode)));
+    refreshLive();
+    refreshHistory();
+    setInterval(refreshLive, LIVE_INTERVAL_MS);
+    setInterval(refreshHistory, HISTORY_INTERVAL_MS);
 });

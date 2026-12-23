@@ -25,21 +25,21 @@ const status = (active, stage, axis) => ({
     priority: { active, stage, axis, message: `Trục ${axis}: ${stage}` }
 });
 
-context.renderPriorityControls(status(false, 'IDLE', 0));
+context.paintControlPanel(status(false, 'IDLE', 0));
 assert.equal(elements['control-p1'].disabled, false);
 assert.equal(elements['control-p2'].disabled, false);
 
 for (const axis of [1, 2]) {
-    context.renderPriorityControls(status(true, 'QUEUED', axis));
+    context.paintControlPanel(status(true, 'QUEUED', axis));
     assert.equal(elements['control-p1'].disabled, true);
     assert.equal(elements['control-p2'].disabled, true);
-    context.renderPriorityControls(status(true, 'RUNNING', axis));
+    context.paintControlPanel(status(true, 'RUNNING', axis));
     assert.match(elements['priority-status'].innerText, /Còn 40 giây xanh/);
-    context.renderPriorityControls(status(false, 'IDLE', 0));
+    context.paintControlPanel(status(false, 'IDLE', 0));
     assert.equal(elements['control-p1'].disabled, false);
     assert.equal(elements['control-p2'].disabled, false);
 }
 
-context.renderPriorityControls({ mqtt_connected: true, esp32_online: false });
+context.paintControlPanel({ mqtt_connected: true, esp32_online: false });
 assert.equal(elements['control-p1'].disabled, true);
 console.log('Priority UI state transitions: OK');

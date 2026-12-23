@@ -5,122 +5,82 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Traffic Light - Trung Tâm Điều Hành Giao Thông</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-    <!-- Thư viện Chart.js vẽ biểu đồ thời gian thực -->
+    <!-- Chart.js vẽ biểu đồ thời gian thực -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-    <div class="header">
+    <header class="header">
         <div>
-            <h1>TRUNG TÂM ĐIỀU HÀNH GIAO THÔNG THÍCH ỨNG (AI & IoT)</h1>
-            <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Đề tài Nhóm 11 - Giám sát & Quản lý Cơ sở dữ liệu SQLite</p>
+            <h1>TRUNG TÂM ĐIỀU HÀNH GIAO THÔNG THÍCH ỨNG (AI &amp; IoT)</h1>
+            <p class="subtitle">Đề tài Nhóm 11 - Giám sát &amp; Quản lý Cơ sở dữ liệu SQLite</p>
         </div>
         <div class="header-right">
             <span id="db-badge" class="badge badge-db">DATABASE: SQLITE ACTIVE</span>
             <span id="mqtt-badge" class="badge badge-offline">MQTT: ĐANG KẾT NỐI...</span>
             <span id="esp32-badge" class="badge badge-offline">ESP32: ĐANG CHỜ...</span>
         </div>
-    </div>
+    </header>
 
-    <!-- 1. CÁC THẺ TRẠNG THÁI PHA GIAO THÔNG HIỆN TẠI -->
-    <div class="grid">
-        <!-- TRỤC 1: BẮC - NAM -->
+    <!-- 1. Trạng thái hai trục -->
+    <section class="grid">
         <div class="card card-1">
             <div class="card-header">
                 <span>TRỤC 1: BẮC - NAM</span>
                 <span class="phase-tag phase-1">PHA 1</span>
             </div>
-            <div class="stat">
-                <span>Số lượng phương tiện (N1):</span>
-                <span id="n1-val" class="stat-val val-orange">-- xe</span>
-            </div>
-            <div class="stat">
-                <span>Thời gian xanh AI đề xuất:</span>
-                <span id="green1-val" class="stat-val val-proposal">-- giây</span>
-            </div>
-            <div class="stat">
-                <span>Đèn thực tế (ESP32):</span>
-                <span id="light1-state" class="light-status light-unknown">Chờ ESP32</span>
-            </div>
-            <div class="stat">
-                <span>Còn lại ở đèn này:</span>
-                <span id="light1-countdown" class="stat-val">-- giây</span>
-            </div>
+            <div class="stat"><span>Số lượng phương tiện (N1):</span><span id="n1-val" class="stat-val val-orange">-- xe</span></div>
+            <div class="stat"><span>Thời gian xanh AI đề xuất:</span><span id="green1-val" class="stat-val val-proposal">-- giây</span></div>
+            <div class="stat"><span>Đèn thực tế (ESP32):</span><span id="light1-state" class="light-status light-unknown">Chờ ESP32</span></div>
+            <div class="stat"><span>Còn lại ở đèn này:</span><span id="light1-countdown" class="stat-val">-- giây</span></div>
         </div>
 
-        <!-- TRỤC 2: ĐÔNG - TÂY -->
         <div class="card card-2">
             <div class="card-header">
                 <span>TRỤC 2: ĐÔNG - TÂY</span>
                 <span class="phase-tag phase-2">PHA 2</span>
             </div>
-            <div class="stat">
-                <span>Số lượng phương tiện (N2):</span>
-                <span id="n2-val" class="stat-val val-blue">-- xe</span>
-            </div>
-            <div class="stat">
-                <span>Thời gian xanh AI đề xuất:</span>
-                <span id="green2-val" class="stat-val val-proposal">-- giây</span>
-            </div>
-            <div class="stat">
-                <span>Đèn thực tế (ESP32):</span>
-                <span id="light2-state" class="light-status light-unknown">Chờ ESP32</span>
-            </div>
-            <div class="stat">
-                <span>Còn lại ở đèn này:</span>
-                <span id="light2-countdown" class="stat-val">-- giây</span>
-            </div>
+            <div class="stat"><span>Số lượng phương tiện (N2):</span><span id="n2-val" class="stat-val val-blue">-- xe</span></div>
+            <div class="stat"><span>Thời gian xanh AI đề xuất:</span><span id="green2-val" class="stat-val val-proposal">-- giây</span></div>
+            <div class="stat"><span>Đèn thực tế (ESP32):</span><span id="light2-state" class="light-status light-unknown">Chờ ESP32</span></div>
+            <div class="stat"><span>Còn lại ở đèn này:</span><span id="light2-countdown" class="stat-val">-- giây</span></div>
         </div>
-    </div>
+    </section>
     <p class="esp32-mode-line">Chế độ ESP32 đang chạy: <span id="esp32-mode">--</span>. Màu đèn và đếm ngược lấy từ ESP32; thời gian xanh AI đề xuất có thể chưa được áp dụng.</p>
 
-    <!-- 2. BIỂU ĐỒ LƯU LƯỢNG XE THỜI GIAN THỰC (DATABASE TIME-SERIES) -->
-    <div class="card" style="margin-bottom: 25px;">
+    <!-- 2. Biểu đồ mật độ xe -->
+    <section class="card card-spaced">
         <div class="card-header">
             <span>BIỂU ĐỒ DIỄN BIẾN MẬT ĐỘ PHƯƠNG TIỆN THEO THỜI GIAN (DATABASE REAL-TIME)</span>
-            <span style="color: #94a3b8; font-size: 13px;">Lưu log tự động mỗi 2 giây</span>
+            <span class="card-note">Cập nhật mỗi 2 giây từ SQLite</span>
         </div>
-        <div style="height: 250px; position: relative;">
-            <canvas id="trafficChart"></canvas>
-        </div>
-    </div>
+        <div class="chart-box"><canvas id="trafficChart"></canvas></div>
+    </section>
 
-    <!-- 3. THỐNG KÊ TỔNG QUAN CƠ SỞ DỮ LIỆU -->
-    <div class="stats-grid">
-        <div class="stat-box">
-            <div class="stat-num" id="total-logs">0</div>
-            <div class="stat-label">Tổng bản ghi Log DB</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-num val-orange" id="avg-n1">0</div>
-            <div class="stat-label">Số xe TB Trục 1 (Bắc - Nam)</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-num val-blue" id="avg-n2">0</div>
-            <div class="stat-label">Số xe TB Trục 2 (Đông - Tây)</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-num val-green" id="max-vehicles">0 xe</div>
-            <div class="stat-label">Đỉnh điểm ùn tắc ghi nhận</div>
-        </div>
-    </div>
+    <!-- 3. Thống kê tổng quan -->
+    <section class="stats-grid">
+        <div class="stat-box"><div class="stat-num" id="total-logs">0</div><div class="stat-label">Tổng bản ghi Log DB</div></div>
+        <div class="stat-box"><div class="stat-num val-orange" id="avg-n1">0</div><div class="stat-label">Số xe TB Trục 1 (Bắc - Nam)</div></div>
+        <div class="stat-box"><div class="stat-num val-blue" id="avg-n2">0</div><div class="stat-label">Số xe TB Trục 2 (Đông - Tây)</div></div>
+        <div class="stat-box"><div class="stat-num val-green" id="max-vehicles">0 xe</div><div class="stat-label">Đỉnh điểm ùn tắc ghi nhận</div></div>
+    </section>
 
-    <!-- 4. BẢNG ĐIỀU KHIỂN GHI ĐÈ KHẨN CẤP -->
-    <div class="control-panel">
+    <!-- 4. Ghi đè khẩn cấp -->
+    <section class="control-panel">
         <h3>GHI ĐÈ ĐIỀU KHIỂN KHẨN CẤP (EMERGENCY OVERRIDE)</h3>
-        <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Yêu cầu một lượt xanh 40 giây ở trục được chọn. Nút chỉ mở lại sau khi ESP32 báo đã hoàn tất lượt ưu tiên.</p>
+        <p class="subtitle">Yêu cầu một lượt xanh 40 giây ở trục được chọn. Nút chỉ mở lại sau khi ESP32 báo đã hoàn tất lượt ưu tiên.</p>
         <div class="btn-group">
-            <button type="button" id="control-auto" class="btn-auto" onclick="setMode('AUTO')" disabled>Chế độ Tự động thích ứng (AI)</button>
-            <button type="button" id="control-p1" class="btn-p1" onclick="setMode('EMERGENCY_P1')" disabled>Ưu tiên Trục 1 Bắc - Nam (Cứu thương 40s)</button>
-            <button type="button" id="control-p2" class="btn-p2" onclick="setMode('EMERGENCY_P2')" disabled>Ưu tiên Trục 2 Đông - Tây (Cứu hỏa 40s)</button>
+            <button type="button" id="control-auto" class="btn-auto" data-mode="AUTO" disabled>Chế độ Tự động thích ứng (AI)</button>
+            <button type="button" id="control-p1" class="btn-p1" data-mode="EMERGENCY_P1" disabled>Ưu tiên Trục 1 Bắc - Nam (Cứu thương 40s)</button>
+            <button type="button" id="control-p2" class="btn-p2" data-mode="EMERGENCY_P2" disabled>Ưu tiên Trục 2 Đông - Tây (Cứu hỏa 40s)</button>
         </div>
         <p id="priority-status" class="priority-status" role="status" aria-live="polite">Đang kiểm tra kết nối ESP32...</p>
-    </div>
+    </section>
 
-    <!-- 5. BẢNG DỮ LIỆU LỊCH SỬ TỪ SQLITE -->
-    <div class="card" style="margin-top: 25px;">
+    <!-- 5. Nhật ký lịch sử từ SQLite -->
+    <section class="card history-card">
         <div class="card-header">
             <span>NHẬT KÝ LỊCH SỬ GIAO THÔNG (SQLITE LOGS - 10 BẢN GHI GẦN NHẤT)</span>
-            <span style="color: #38bdf8; font-size: 13px;">traffic_history.db</span>
+            <span class="db-file">traffic_history.db</span>
         </div>
         <div class="table-container">
             <table class="db-table">
@@ -135,11 +95,11 @@
                     </tr>
                 </thead>
                 <tbody id="db-table-body">
-                    <tr><td colspan="6" style="text-align: center; color: #64748b;">Đang tải dữ liệu từ SQLite...</td></tr>
+                    <tr><td colspan="6" class="table-empty">Đang tải dữ liệu từ SQLite...</td></tr>
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
